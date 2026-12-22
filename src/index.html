@@ -1,0 +1,458 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+ <meta charset="UTF-8" />
+ <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'">
+ <title>LizGoban 智子版 · 纯智子云引擎</title>
+ <script defer src="renderer.js"></script>
+ <style type="text/css">
+ * {margin : 0; padding: 0;}
+ html {scroll-behavior: auto;}
+ body {white-space: nowrap; font-family: Arial, sans-serif; user-select: none;}
+ input, select, textarea {font-size: 100%;}
+ input[type='button']:enabled:hover {background: #fff; border-color: green;}
+ input[type='button']:enabled:active {background: #fec;}
+ label[for]:hover {background: rgba(255,255,255,0.2);}
+ .controller_row {margin-top: 2%; white-space: normal; text-align: left;}
+ .controller_row.show_in_serious_match {margin-top: 0%; margin-bottom: 8%;}
+ .controller_row.show_in_match {margin-bottom: 3%;}
+ .match_panel {border: solid 1px white; padding: 1%;}
+ .controller_row.show_in_exercise > span {border: solid 1px white; padding: 1%;}
+ .controller_row.show_in_exercise input[type="button"] {width: 1em}
+ .show_in_match, .show_in_serious_match {display: none;}
+ .small {font-size: 70%;}
+ #goban_overlay1, #goban_overlay2,
+ #sub_goban_overlay1, #sub_goban_overlay2 {
+  background: transparent;
+ }
+ #winrate_graph {border: solid 1px #ccc;}
+ #winrate_graph:hover {border: solid 1px green;}
+ #goban_overlay1, #goban_overlay2,
+ #sub_goban_overlay1, #sub_goban_overlay2,
+ #graph_overlay {
+  pointer-events: none;
+ }
+ .thumbbox img {border: solid 2px rgba(0,0,0,0); vertical-align: top;}
+ .thumbbox:hover:not(.current) img {border-color: green;}
+ .thumbbox.current img {border-color: red;}
+ .thumbbox[data-available='no'] img {border-style: dashed;}
+ .thumbbox[data-available='no']:not(.current) img {border-color: white;}
+ #thumbnails {text-align: left; vertical-align: top;}
+ #preview {
+  width: 0vw; transition-duration: 0.1s;
+  border: solid 0vw green; position: absolute; left: 0%; z-index: 8;
+ }
+ #preview.show {width: 40vw; border-width: 3vw;}
+ #comment {white-space: pre-wrap; overflow-y: auto;}
+ #comment:not(:empty):hover {background: rgba(0, 0, 0, 0.7);}
+ .dialog {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%; font-size: 2vmin;
+  background-color: rgba(255, 255, 255, 0.5); visibility: hidden;
+  display: flex; justify-content: center; align-items: center;
+  white-space: normal;
+ }
+ .dialog p, .dialog div {
+  color: white; background-color: #444; padding: 3em; z-index: 9; position: relative;
+ }
+ .dialog td:nth-child(2n) {padding-left: 0.3em;}
+ .dialog td:nth-child(2n+3) {padding-left: 2em;}
+ .dialog td {padding-bottom: 1em;}
+ .dialog textarea {width: 50vw;}
+ #sanity_value {display: inline-block; text-align: right; width: 1em; padding: 0}
+ #match_ai_conf_dialog > div div {padding: 0.5em 0.5em;}
+ #match_ai_conf_dialog h2:first-of-type {margin-top: 0em;}
+ #match_ai_conf_dialog h2 {margin-top: 1em;}
+ #persona_info code {background-color: black; padding: 0.1em; border-radius: 0.2em;}
+ #persona_info li {list-style-type: none;}
+ #persona_info table {border-collapse: collapse;}
+ #persona_info th, #persona_info td {
+  border: 1px solid gray; text-align: center; padding: 0.5em; font-weight: normal;
+ }
+ #persona_code_input {width: 8em;}
+ #toast {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; justify-content: center; align-items: center;
+  opacity: 0; pointer-events: none;
+ }
+ #toast p {
+  font-size: 200%; color: white; background-color: black;
+  padding: 0.5em; border-radius: 1em; z-index: 9; position: relative;
+ }
+ .close_button {position: absolute; top: 0px; right: 0px;}
+ @media (max-aspect-ratio: 13/10) {
+  body > * {width: 96vmin; display: block; margin: 1.5vmin; font-size: 3vw;}
+  #goban_overlay1, #goban_overlay2,
+  #sub_goban_overlay1, #sub_goban_overlay2,
+  #graph_overlay, #zone_chart_canvas {
+   position: absolute;
+  }
+  #thumbnails {white-space: normal;}
+  .thumbbox {display: inline-block;}
+  .thumbbox img {width: 3vw; height: 3vw;}
+  #visits_trail_canvas, #endstate_distribution_canvas {display: none;}
+ }
+ @media (min-aspect-ratio: 13/10) {
+  body {display: table; text-align: center;}
+  body > * {margin-top: 1.5vmin; vertical-align: top;}
+  #main_div {width: 96vmin; display: inline-block; position: fixed;}
+  #rest_div {
+   width: calc(96vw - 100vh); display: inline-block; position: fixed; right: 0;
+   font-size: calc((96vw - 96vh) * 3/100);
+   text-align: left;
+  }
+  #goban_overlay1, #goban_overlay2,
+  #sub_goban_overlay1, #sub_goban_overlay2,
+  #graph_overlay, #zone_chart_canvas, #endstate_distribution_canvas {
+   position: fixed;
+  }
+  #endstate_distribution_canvas[data-show='yes'] {border: 1px solid orange;}
+  #thumb_aligner {display: table-cell; text-align: left; width: 5.5vw;}
+  #thumb_height_measurer:hover {position: relative; z-index: 9;}
+  .thumbbox {width: 5vw; padding-left: 0.5vw;}
+  .thumbbox:hover {background-color: green;}
+  .thumbbox:nth-child(1) {padding-top: 1.5vmin;}
+  .thumbbox:nth-child(n+2) {padding-top: 3px;}
+  .thumbbox {padding-bottom: 3px;}
+  .thumbbox * {padding: 0;}
+  #thumbnails {height: 100vh;}
+  #thumbnails[data-style='block'] {overflow-y: visible;}
+  #thumbnails[data-style='block'] .thumbbox img {width: 4.5vw; height: 4.5vw;}
+  #thumbnails[data-style='block'] .thumbbox:before {
+   content: attr(data-name); display: block; font-size: 2vmin;
+  }
+  #thumbnails[data-style='inline'] .thumbbox img {
+   width: 3vmin; height: 3vmin; vertical-align: middle;
+  }
+  #thumbnails[data-style='inline'] .thumbbox:after {
+   content: attr(data-name); display: inline; font-size: 2vmin;
+  }
+  #thumbnails[data-style='block'] #thumb_height_measurer:hover .thumbbox:before,
+  #thumbnails[data-style='inline'] #thumb_height_measurer:hover .thumbbox:after {
+   background-color: rgba(128,128,128,0.6); width: max-content;
+  }
+  #visits_trail_canvas {position: fixed; right: 1vw; bottom: 1vh; z-index: -9;}
+  #endstate_distribution_canvas {position: fixed; z-index: -9;}
+ }
+ </style>
+</head>
+
+<body id="body">
+
+<div id="thumb_aligner"><div id="thumbnails"><div id="thumb_height_measurer">
+</div></div></div>
+
+<div id="main_div">
+<img id="preview"></img>
+<div style="overflow-y: hidden;">
+ <canvas id="goban"></canvas>
+ <canvas id="goban_overlay1"></canvas>
+ <canvas id="goban_overlay2"></canvas>
+</div>
+<div class="hide_in_serious_match"><canvas id="winrate_bar"></canvas></div>
+</div>
+
+<div id='trial' style="position: absolute;">
+ <input id='cut_sequence_button' type='button' style="color: red; font-size: 150%;"
+  onclick="main('cut_sequence')" value=" × ">
+</div>
+
+<!-------- begin rest_div ----------->
+<div id="rest_div">
+
+<div id="above_comment_for_height_calculation">
+
+<div class="hide_in_serious_match">
+<div id="sub_goban_container" style="text-align: center;">
+ <canvas id="sub_goban"></canvas>
+ <canvas id="sub_goban_overlay1"></canvas>
+ <canvas id="sub_goban_overlay2"></canvas>
+</div>
+<div><canvas id="winrate_graph"></canvas></div>
+</div>
+
+<!-------- begin in_match ----------->
+
+<div class="controller_row show_in_serious_match">
+ <h1>Match vs. AI
+  <span class="show_in_pair_match">(Pair match<span id="random_pair_match_rate"></span>)</span>
+  <span class="show_in_anomalous_pair_match">(<span id="every_n_moves"></span> moves)</span>
+ </h1>
+</div>
+
+<div class="controller_row show_in_serious_match">
+<input type='button' onclick="main('ask_new_game')" value="new">
+(
+<input type='button' onclick="main('new_empty_board', 19)" value="19x19">
+<input type='button' class="katago_only" onclick="main('new_empty_board', 13)" value="13x13">
+<input type='button' class="katago_only" onclick="main('new_empty_board', 9)" value="9x9">
+)
+handicap
+<input type='button' onclick="auto_play_in_match(2)" value="2">
+<input type='button' onclick="auto_play_in_match(3)" value="3">
+<input type='button' onclick="auto_play_in_match(4)" value="4">
+<input type='button' onclick="auto_play_in_match(5)" value="5">
+<input type='button' onclick="auto_play_in_match(6)" value="6">
+<input type='button' onclick="auto_play_in_match(7)" value="7">
+<input type='button' onclick="auto_play_in_match(8)" value="8">
+<input type='button' onclick="auto_play_in_match(9)" value="9">
+</div>
+
+<div class="controller_row show_in_match">
+<span class="match_panel">
+vs.
+<select id="weaken" value="plain" onchange="set_match_param()">
+ <!-- first item must be "plain" for set_match_param in renderer.js -->
+ <optgroup label="Basic">
+  <option value="plain" selected>normal</option>
+  <option value="plain_diverse">diverse</option>
+ </optgroup>
+ <optgroup label="Fun">
+  <option class="sub_model_humanSL_only" value="hum_persona">persona</option>
+  <option class="sub_model_humanSL_only" value="rankcheck">spar</option>
+ </optgroup>
+ <optgroup label="Extras">
+  <option class="katago_only" value="center">center</option>
+  <option class="katago_only" value="edge">edge</option>
+  <option class="katago_only" value="play_by_mcts">mcts</option>
+ </optgroup>
+ <optgroup label="Obsolete">
+  <option value="best">best</option>
+  <option value="diverse">_divrs</option>
+  <option value="genmove">genmov</option>
+  <option value="genmove_analyze">_analyz</option>
+  <option value="pass">pass</option>
+  <option class="moves_ownership_only" value="persona">persona'</option>
+  <option class="katago_only" value="policy1">policy</option>
+  <option class="katago_only" value="policy3">policy+</option>
+  <option class="katago_only" value="policy0.9">policy-</option>
+  <option class="katago_only" value="policy0.8">policy-2</option>
+  <option class="katago_only" value="policy0.7">policy-3</option>
+  <option value="1">weak 1</option>
+  <option value="2">weak 2</option>
+  <option value="3">weak 3</option>
+  <option value="4">weak 4</option>
+  <option value="5">weak 5</option>
+  <option value="6">weak 6</option>
+  <option value="7">weak 7</option>
+  <option value="8">weak 8</option>
+  <option value="9">weak 9</option>
+  <option class="katago_only" value="-0.1pt">-0.1pt</option>
+  <option class="katago_only" value="-0.2pt">-0.2pt</option>
+  <option class="katago_only" value="-0.4pt">-0.4pt</option>
+  <option class="katago_only" value="-0.6pt">-0.6pt</option>
+  <option class="katago_only" value="-0.8pt">-0.8pt</option>
+  <option class="katago_only" value="-1pt">-1pt</option>
+  <option class="katago_only" value="-1.2pt">-1.2pt</option>
+  <option class="katago_only" value="-1.5pt">-1.5pt</option>
+  <option class="katago_only" value="-2pt">-2pt</option>
+  <option class="katago_only" value="-5pt">-5pt</option>
+  <option class="different_engine_for_white_only" value="swap1">swap 1</option>
+  <option class="different_engine_for_white_only" value="swap2">swap 2</option>
+  <option class="different_engine_for_white_only" value="swap3">swap 3</option>
+  <option class="different_engine_for_white_only" value="swap4">swap 4</option>
+  <option class="different_engine_for_white_only" value="swap5">swap 5</option>
+  <option class="different_engine_for_white_only" value="swap6">swap 6</option>
+  <option class="different_engine_for_white_only" value="swap7">swap 7</option>
+  <option class="different_engine_for_white_only" value="swap8">swap 8</option>
+  <option class="different_engine_for_white_only" value="swap9">swap 9</option>
+  </optgroup>
+</select>
+<input type='button' id='match_ai_conf' onclick="open_match_ai_conf_dialog()" value="...">
+(<input type='number' id='match_sec' value='1' min='1' style='width: 3em'>sec)
+<input type='button' onclick="auto_play_in_match()" value="start AI's turn">
+<input type='button' style='color: red' onclick="stop_match()" value="stop match">
+</span>
+</div>
+
+<div class="controller_row show_in_match" id='sanity_div'>
+ sanity
+ <span id='sanity_value'></span>
+ <input id='sanity_slider' type='range' style='width: 15em;'>
+ &nbsp;
+ <input id='sanity_auto' type='checkbox'>
+ <label for='sanity_auto'>auto</label>
+</div>
+
+<div class="controller_row show_in_match" id='humansl_div'>
+ profile
+ <span id="humansl_profile_in_match_span">
+  <input id='humansl_profile_in_match_slider' type='range' style='width: 15em;' list="humansl_profile_in_match_markers">
+  <span id='humansl_profile_in_match_value'></span>
+  <datalist id="humansl_profile_in_match_markers"></datalist>
+ </span>
+ <span id="humansl_offset_in_match_span">
+  <input id='humansl_offset_in_match_slider' type='range' style='width: 15em;' list="humansl_offset_in_match_markers">
+  <span id='humansl_offset_in_match_value'></span>
+  <datalist id="humansl_offset_in_match_markers"></datalist>
+ </span>
+ &nbsp;
+ <input id='humansl_profile_in_match_auto' type='checkbox'>
+ <label for='humansl_profile_in_match_auto'>adjust</label>
+</div>
+
+<div class="controller_row show_in_serious_match"></div>
+
+<!-------- end in_match ----------->
+
+<div class="controller_row hide_when_attached">
+<input type='button' id='undo_to_start' onclick="main('undo_to_start')" value="|&lt;">
+<input type='button' id='undo_ntimes' onclick="main('undo_ntimes', 15)" value="&lt;&lt">
+<input type='button' id='undo' onclick="main('undo')" value="&lt;">
+<span id="move_count"></span><span class='small' id="history_length"></span>
+<input type='button' id='redo' onclick="main('redo')" value="&gt;">
+<input type='button' id='redo_ntimes' onclick="main('redo_ntimes', 15)" value="&gt;&gt;">
+<input type='button' id='redo_to_end' onclick="main('redo_to_end')" value="&gt;|">
+<span id="bturn" style="color: black">⬤</span>
+<span id="wturn" style="color: white">⬤</span>
+<input type='button' id='pass' value="pass">
+<input type='button' id='explicit_undo' onclick="main('explicit_undo')" value="undo">
+<input type='button' id='play_best' onclick="main('play_best')" value="best">
+<input type='button' id='play_best_x5' class='small' onclick="main('play_best', 5)" value="×5">
+</div>
+
+<div class="controller_row">
+<span style="color: black">⬤</span><span id="black_hama"></span>
+<span style="color: white">⬤</span><span id="white_hama"></span>
+<span id='pause'>
+<input type='button' onclick="main('toggle_pause')" value="pause">
+</span>
+<span id='resume'>
+<input type='button' onclick="main('toggle_pause')" value="resume" style="color: red;">
+</span>
+<!-------- begin hide_when_attached2 ----------->
+<span class="hide_when_attached hide_in_match">
+<span id='start_auto_analyze'>
+<input type='button' id='auto_analyze' onclick="toggle_auto_analyze()" value="auto">
+</span>
+<span id='stop_auto'>
+<input type='button' style='color: red' onclick="main('stop_auto')" value="stop">
+</span>
+(visits
+<input type='number' id='auto_analysis_visits' value='1' min='1' style='width: 4em'>
+)
+</span>
+<!-------- end hide_when_attached2 ----------->
+<span id='detach'>
+<input type='button' onclick="main('detach_from_sabaki')" value="detach from sabaki">
+</span>
+<!-------- begin hide_when_attached3 ----------->
+<span class="hide_when_attached">
+<input type='button' onclick="main('goto_previous_something')" value="?&lt;">
+<input type='button' onclick="main('goto_next_something')" value="&gt;?">
+<!-------- end hide_when_attached3 ----------->
+</div>
+
+<div class="controller_row show_in_exercise">
+<span>
+Exercise ★<span id='exercise_stars'></span>
+<input type='button' onclick="main('increase_exercise_stars', 1)" value="+">
+<input type='button' onclick="main('increase_exercise_stars', -1)" value="-">
+<span id='exercise_prev_seen'></span>
+</span>
+</div>
+
+</div><!-- id="above_comment_for_height_calculation" -->
+
+<div class="controller_row">
+<pre id="debug" style='clear: both; white-space: pre-wrap;'></pre>
+<span class="hide_in_serious_match">
+<pre id="comment" style='clear: both' onclick="alert_comment()"></pre>
+</span>
+</div>
+
+<span class="hide_in_serious_match">
+<canvas id="visits_trail_canvas"></canvas>
+<canvas id="endstate_distribution_canvas"></canvas>
+</span>
+
+<span class="hide_in_serious_match">
+<canvas id="graph_overlay"></canvas>
+<canvas id="zone_chart_canvas"></canvas>
+</span>
+
+<!-- dialog etc. are placed inside rest_div for common font size -->
+
+<div class='dialog' id='generic_input_dialog'>
+ <p>
+  <span id='generic_input_dialog_warning' style='color: orange'></span>
+  <span id='generic_input_dialog_label'></span>
+  <input type='number' id='generic_input_dialog_input' value='1' min='1' style='width: 4em'>
+  <input type='button' onclick="submit_generic_input_dialog()" value=" ok ">
+  <input class="close_button" type='button' onclick="hide_dialog()" value=" × ">
+ </p>
+</div>
+
+<div class='dialog' id='game_info_dialog'>
+ <div>
+  <table>
+   <tr>
+    <td>Player <u>B</u>lack</td><td><input id='player_black' accesskey='b'></td>
+    <td>Player <u>W</u>hite</td><td><input id='player_white' accesskey='w'></td>
+   </tr>
+   <tr>
+    <td><u>S</u>ize</td>
+    <td><input type='number' id='board_size' min='2' max='19' class='game_info_dialog_initial' accesskey='s'></td>
+    <td><u>H</u>andicap</td>
+    <td><input type='number' id='handicap' min='0' max='9' class='game_info_dialog_initial' accesskey='h'></td>
+   </tr>
+   <tr><td><u>K</u>omi</td><td><input type='number' id='komi' step='0.5' accesskey='k'></td></tr>
+   <tr>
+    <td>Engine <u>R</u>ule</td><td><select id='rule' accesskey='r'></select></td>
+    <td><u>G</u>ame Rule</td><td><input id='sgf_rule' accesskey='g'></td>
+   </tr>
+  </table>
+  <span class='game_info_dialog_non_initial'>
+  Move <u>C</u>omment<br>
+  <textarea id='comment_form' rows="5" accesskey='c'></textarea><br>
+  <u>I</u>nfo<br>
+  <textarea id='info_form' style="height: 20vh;" readonly accesskey='i'></textarea>
+  </span>
+  <input type='hidden' id='initial_p'>
+  <div style='text-align: center; padding: 1em 0em 0em 0em;'>
+   <input type='button' onclick="set_game_info()" value=" ok " accesskey='o'>
+   (<u>O</u>)
+  </div>
+  <input class="close_button" type='button' onclick="hide_dialog()" value=" × ">
+ </div>
+</div>
+
+<div class='dialog' id='match_ai_conf_dialog'>
+ <div>
+  <h2>AI persona (strategy setting)</h2>
+  <div id='persona_info'></div>
+  <h2>Change persona</h2>
+  <div>
+   <input type='button' onclick="randomize_persona()" value="Generate">
+   or input
+   persona name: <input id='persona_code_input' oninput="update_persona_code()">
+   <br>
+   (Any name is accepted, e.g. Alice, Bob, ...)
+  </div>
+  <div>
+   predefined characters:
+   <input type='button' onclick="update_persona_code('998')" value="envy">
+   <input type='button' onclick="update_persona_code('995')" value="rash">
+   <input type='button' onclick="update_persona_code('885')" value="chaos">
+   <input type='button' onclick="update_persona_code('555')" value="dice">
+  </div>
+  <!--
+  <div style="width: 30em;">
+   They can be still tough because
+   they select their moves only in major suggestions of the AI.
+   They play seriously when there is only one reasonable move.
+  </div>
+  -->
+  <div style='text-align: center; padding: 2em 0em 0em 0em;'>
+   <input type='button' onclick="submit_match_ai_conf()" value=" ok ">
+  </div>
+  <input class="close_button" type='button' onclick="hide_dialog()" value=" × ">
+ </div>
+</div>
+
+<div id='toast'><p id='toast_message'></p></div>
+
+</div>
+<!-------- end rest_div ----------->
+
+</body>
+</html>

@@ -1,0 +1,77 @@
+{
+    "max_cached_engines": 2,
+    "sound_file": {
+        "stone": ["put02.mp3", "put03.mp3", "put04.mp3", "put05.mp3"],
+        "capture": ["capture18.mp3", "capture20.mp3", "capture58.mp3"],
+        "pass": ["jara62.mp3"]
+    },
+    "face_image_rule": [
+        [-0.8, "goisi_k4.png", "goisi_s4.png"],
+        [-0.4, "goisi_k8.png", "goisi_s8.png"],
+        [0.00, "goisi_k7.png", "goisi_s7.png"],
+        [0.30, "goisi_k11.png", "goisi_s11.png"],
+        [0.90, "goisi_k10.png", "goisi_s10.png"],
+        [1.00, "goisi_k16.png", "goisi_s16.png"]
+    ],
+    "face_image_diff_rule": [
+        [-1.0, "goisi_k15.png", "goisi_s15.png"],
+        [-0.5, "goisi_k9.png", "goisi_s9.png"],
+        [0.50, null, null],
+        [1.00, "goisi_k5.png", "goisi_s5.png"],
+        [2.00, "goisi_k14.png", "goisi_s14.png"]
+    ],
+    "preset": [
+        {
+            "label": "KataGo",
+            "accelerator": "F1",
+            "engine": ["katago/katago-eigenavx2", "gtp",
+                       "-override-config",
+                       "analysisPVLen=50, defaultBoardSize=19, homeDataDir=., logAllGTPCommunication=false, logSearchInfo=false"]
+        },
+        {
+            "label": "Human-like Analysis",
+            "accelerator": "F2",
+            "engine": ["katago/katago-eigenavx2", "gtp",
+                       "-human-model", "katago/human_model.bin.gz",
+                       "-override-config", "humanSLProfile=",
+                       "-override-config",
+                       "analysisPVLen=50, defaultBoardSize=19, homeDataDir=., logAllGTPCommunication=false, logSearchInfo=false"]
+        },
+        {
+            "label": "Human-like Play",
+            "accelerator": "F3",
+            "engine": ["katago/katago-eigenavx2", "gtp",
+                       "-config", "katago/gtp_human5k_example.cfg",
+                       "-human-model", "katago/human_model.bin.gz",
+                       "-override-config", "humanSLProfile=",
+                       "-override-config",
+                       "analysisPVLen=50, defaultBoardSize=19, homeDataDir=., logAllGTPCommunication=false, logSearchInfo=false"]
+        },
+        {
+            "label": "(GPU) KataGo",
+            "accelerator": "F4",
+            "engine": ["katago/katago-opencl", "gtp",
+                       "-override-config",
+                       "analysisPVLen=50, defaultBoardSize=19, homeDataDir=., logAllGTPCommunication=false, logSearchInfo=false"]
+        },
+        {
+            "label": "(GPU) Human-like Analysis",
+            "accelerator": "F5",
+            "engine": ["katago/katago-opencl", "gtp",
+                       "-human-model", "katago/human_model.bin.gz",
+                       "-override-config", "humanSLProfile=",
+                       "-override-config",
+                       "analysisPVLen=50, defaultBoardSize=19, homeDataDir=., logAllGTPCommunication=false, logSearchInfo=false"]
+        },
+        {
+            "label": "(GPU) Human-like Play",
+            "accelerator": "F6",
+            "engine": ["katago/katago-opencl", "gtp",
+                       "-config", "katago/gtp_human5k_example.cfg",
+                       "-human-model", "katago/human_model.bin.gz",
+                       "-override-config", "humanSLProfile=",
+                       "-override-config",
+                       "analysisPVLen=50, defaultBoardSize=19, homeDataDir=., logAllGTPCommunication=false, logSearchInfo=false"]
+        }
+    ]
+}

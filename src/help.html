@@ -1,0 +1,528 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+ <meta charset="UTF-8" />
+ <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'">
+ <title>LizGoban Help</title>
+ <link rel="stylesheet" href="help.css">
+ <script src="help.js"></script>
+</head>
+
+<body>
+
+<h1><a name="top">LizGoban <span class="ver"></span> Help</a></h1>
+
+LizGoban is an analysis tool of the game Go with
+<span class="ext" data-url="https://github.com/gcp/leela-zero">Leela Zero</span>
+and
+<span class="ext" data-url="https://github.com/lightvector/KataGo">KataGo</span>.
+
+<hr>
+
+<h2><a name="Display">Display</a></h2>
+
+<h3>Board</h3>
+
+Suggested moves
+<ul>
+ <li>color: winrate</li>
+ <li>opacity: visits</li>
+ <li>number: suggested order</li>
+</ul>
+
+<p>
+You see yellow (normal), orange (bad), and red (very bad) circles usually.
+When the opponent plays a bad move, you will see cyan (very good) and
+green (good) circles.
+Small triangles are minor suggestions.
+Small red circles are next candidates that are not searched yet.
+</p>
+
+<p>
+<a name="Mouse">Mouse controls:</a>
+<ul>
+ <li>click: put a stone</li>
+ <li>hover on a suggested move: show the principal variation
+      <ul>
+       <li>A red X mark in the variation indicates that it is updated in the background and AI suggests another move (diamond mark) now.</li>
+       <li>Push and release any "no effect" key, e.g. Ctrl, to update the displayed variation.</li>
+      </ul>
+ </li>
+ <li>right-click: put the same color stone as the previous move (may be deleted in future)</li>
+ <li>click on a stone: temporarily show the past board</li>
+ <li>double-click on a stone: jump to the move</li>
+ <li>Alt+drag: restrict analysis region (Alt+click: cancel region)
+      <ul>
+       <li>This region is also used for board position copy-paste. ([Edit] &gt; [Flip / rotate / etc.] &gt; [copy stones] and [paste])</li>
+      </ul>
+ </li>
+ <li>Ctrl+Shift+click: edit moves in the middle of the game
+      <ul>
+       <li>(on an empty point) insert the move</li>
+       <li>(on a stone) delete the move</li>
+      </ul>
+ </li>
+ <li>b+click or w+click: as above with fixed color</li>
+</ul>
+</p>
+
+<p>
+Branches:
+<ul>
+ <li>dotted square: branch (= child node)</li>
+ <li>dotted triangle: branch at the previous move (= brother node)</li>
+</ul>
+You can preview branches by pushing the keys "d", "e", ... that correspond to the tag letters in the above marks (keep holding down). In this preview, you can hit Enter key to expand the branch on another trial board. Mouse click on the dotted square also triggers the latter action.
+</p>
+
+<p>
+When the best suggested move is different from the previously expected one,
+they are marked as red and blue squares respectively
+so that you can notice the change of engine's opinion.
+Black/white corner of the square indicates the plan of black/white.
+They also appear in displayed variations.
+This is especially useful when you are watching AI vs. AI, e.g.
+"Black expects an extension after 8 moves, but white is planning a cut!"
+(See "Alternative weights for white" in "Engine" menu and "AI vs. AI" in "Tool" menu. See also <a href="#side-by-side">Side by side comparison</a> for detailed display.)
+</p>
+
+<p>
+You can also select "Lizzie style" in "View" menu
+(top number = winrate, bottom number = visits).
+The top number is replaced with the score if you use KataGo and check "Score bar" in "View" menu.
+</p>
+
+<p>
+(ladder display)
+When you play a ladder move,
+possible ladder breakers are marked as "=".
+Push "=" key (keep holding down) to preview the continuation of the ladder.
+Hit Enter key to play it on another trial board in this preview.
+Once you have seen a ladder by "=" key,
+you can push "=" key again whenever you want to retry the same ladder on a different board situation (without "=" mark).
+Note that the ladder detector is very cheap at present
+and non-ladder moves can be wrongly detected occasionally.
+</p>
+
+<h3>Winrate bar</h3>
+
+<ul>
+ <li>black/white area: winrate of the current board</li>
+ <li>green/red rectangle: change of winrate by the last move (green = good, red = bad)</li>
+ <li>triangles: evaluations of suggested next moves (height = visits, size = prior probability, blue = next move)</li>
+ <li>empty triangle of opposite direction: evaluation of the last move (before it was played)
+ <li>blue diamond: evaluation after the next move</li>
+ <li>gray number: visits of the most visited suggestion (= top of winrate bar)</li>
+ <li>gray curves: trails of evaluations through the progress of the search process</li>
+</ul>
+
+Push "x" key (keep holding down) to enlarge winrate bar.
+See also "Expand winrate bar" in "View" menu.
+In the large winrate bar,
+orange circles indicate recent visits (analysis efforts) of suggested moves,
+slant orange lines indicate PUCT (analysis priorities)
+(x-axis = PUCT, y-axis = predicted future position by current winrate + PUCT),
+and horizontal orange lines indicate LCB (criterion for suggestion order).
+
+<h3>Winrate graph</h3>
+
+Main curve: winrate of black
+<ul>
+ <li>green segment: good move (increase winrate)</li>
+ <li>red segment: bad move (decrease winrate)</li>
+ <li>yellow segment: unexpected good move that was missed by engine</li>
+ <li>yellow vertical line: evaluation error (difference between evaluations of the move before/after it was played)</li>
+ <li>thin purple segments: estimations by other engines</li>
+</ul>
+
+Additional plots [K = KataGo only]:
+<ul>
+ <li>orange dots: estimated score lead of black [K]</li>
+ <li>green / pink steps: cumulative score loss of black/white [K]</li>
+ <li>red line: ambiguity of stones (low for 100% alive or 100% dead) [K]</li>
+ <li>faint gray line: ambiguity of areas (low for 100% black or 100% white) [K]</li>
+ <li>faint green / pink dots: black/white territories (+ komi) that are "settled" to some extent. Vertical bars on them are score differences except for these "settled" territories. If a green bar is higher than a pink dot, black has larger latent territory (ATSUMI, MOYO, etc.) and leads in overall estimated score even if "settled" territory is smaller at present. [K]</li>
+ <li>alternating circles at the top: ko fights (o/x = resolved by connection/capture)</li>
+ <li>thin red background: "hot" periods with high ambiguity of stones [K]</li>
+ <li>gray label like "6k" on the far left: estimated rank based on KataGo's human-style policy for black (upper row) and white (lower row) if a human model is available (9d, 3d, 1k, 6k, or 15k, by default. Check `Edit > Preferences > Finer dan/kyu scan` for finer but slower estimation.) [K]</li>
+ <li>faint blue vertical line: each rank's preferences corresponding to the above rank estimation [K]</li>
+ <li>color band between the upper and lower plots: difference of playing styles between black and white. Green/Pink (Blue/Orange) = "Compared with white, recent black moves have increased/decreased ambiguous stones (territories)". (See the next "zone color chart" and green/pink lines in <a href="#OwnershipDistrib">Ownership distribution chart</a>) [K]</li>
+ <li>rainbow square beside the graph: zone color map</li>
+</ul>
+
+Click / drag on the graph to go to the corresponding move.
+Push "x" key (keep holding down) to enlarge winrate graph and zone color map.
+Push "c" key (keep holding down) and hover the mouse on the graph
+to show past / future boards temporarily.
+
+When you are watching AI vs. AI, green and pink curves indicate
+estimated winrates by the black and white engines, respectively.
+
+<h3>Window title</h3>
+
+Engine names and other information are shown in the window title.
+
+<h3>Comments</h3>
+
+The comment on the last move is shown below the winrate graph and buttons.
+Click it to view the entire texts (and copy it to the clipboard) when it is long.
+Use "Info" in "Edit" menu to edit them.
+
+<h3>Visits graph</h3>
+
+Another graph of visits progress is shown small
+at the bottom right corner of the window
+in <a href="#layout">landscape layout</a>.
+Select "double_boards" in "View" menu and push "x" key
+to view it in full size.
+
+<ul>
+ <li>x-axis: total visits</li>
+ <li>y-axis: visits of each suggested move</li>
+ <li>dotted curve: next move</li>
+ <li>thick segment: best move</li>
+</ul>
+
+<h3>Other marks on the board, etc.</h3>
+
+See <a href="#Katago">KataGo</a> section.
+
+<hr>
+
+<h2><a name="Tips">Tips</a></h2>
+
+<h3>Convenient keys</h3>
+
+Even if you prefer mouse / touchpad control, the four keys <a href="#ZXCKey">"z", "x", "c"</a>, and "v" (at the bottom left of the keyboard) will be worth using frequently. Try pushing each of them and watch the change of the board view while you keep holding it down. Note that <a href="#VKey">"v" key</a> works only for KataGo.
+
+<h3><a name="TrialBoard">Trial board</a></h3>
+
+A new board is created when you try to modify an existing game.
+The border color of this board indicates that it is a "trial" board;
+you can delete it quickly by <a href="#Boards">"q" key</a> (undelete: Ctrl+z).
+Uncheck "trial board" in "Edit" menu to turn it to a normal board.
+You can use "Ctrl + click" instead of "click" to play a move
+in a new trial board.
+
+<h3>Drag and drop</h3>
+
+You can drag &amp; drop SGF files, URLs, or diagram images onto LizGoban to open them.
+
+<h3>Recover lost boards</h3>
+
+"Undelete board" in Edit menu works across sessions.
+Try Ctrl+z to recover lost boards after unintentional quit.
+
+<h3>Play against (weakened) engine</h3>
+
+<p>
+In "File" menu, click "Match vs. AI", then select the AI strategy from the pull-down menu next to "vs.".
+<ul>
+ <li>normal: full strength</li>
+ <li>diverse: full strength except for random variations in opening</li>
+</ul>
+For KataGo v1.15.0 or later, if you are using `-human-model` option, you can adjust the AI's strength with the rank slider. The following strategies are also enabled in this case.
+<ul>
+ <li>persona: bots with various playing styles</li>
+ <li>spar: create skill-testing situations</li>
+ <li>center/edge: prefer center/edge moves</li>
+</ul>
+When you select "persona", you can pick any of these bots from "..." button.
+<ul>
+ <li>Random characters: Click "Generate" button.</li>
+ <li>Virtual opponents: Input any name. LizGoban generates a bot with the parameters based on its name. Try various names to find your favorite opponents.</li>
+ <li>Predefined characters: Click the named buttons. ("envy" etc.)</li>
+</ul>
+</p>
+
+<p>
+(Older strategies)
+</p>
+
+<ul>
+ <li>pass: play pass when there is enough margin of winrate</li>
+ <li>weak n: n=1 (slightly weak) to n=9 (very weak)</li>
+ <li>-Xpt (KataGo only): lose the score by X points or so in every move</li>
+ <li>swap n: random mixture of different engines (see below)</li>
+</ul>
+
+Note that strong engines may not find bad moves unless you give them sufficient time.
+"swap n" swaps engines for black and white randomly with probability 10n%.
+(You need to set engines with different configurations, e.g. LZ38 and LZ157, for black and white beforehand from "Engine" menu or "Preset" menu.)
+
+<h3><a name="layout">UI layout</a></h3>
+
+(You can switch landscape / portrait layout by changing window size at present.
+But the latter is no longer maintained and will be removed in future versions.)
+
+<h3><a name="letmethink">Let-me-think-first mode</a></h3>
+
+If you select "Let me think first" in "View" menu,
+LizGoban shows the plain board from 0% to 50% progress
+and suggestions from 50% to 100%
+for "Auto replay" or "AI vs. AI" in "Tool" menu.
+Use <a href="#Tab">Tab key</a> to switch the view style manually.
+Hit <a href="#semicolon">";" key</a> repeatedly to imitate
+let-me-think-first style without autoplay.
+
+<h3>Personal exercise book</h3>
+
+<p>
+In [Tool] menu, use [Store as exercise] to remember the current board and [Exercise] to show one of the stored boards randomly.
+Push "stop match" button to exit from match mode.
+(Hit Tab or Z key after it if analysis are not shown.)
+</p>
+
+<p>
+Use "+" "-" buttons beside the star mark to modify the frequency of the current exercise.
+</p>
+
+<h3>Import diagram images</h3>
+
+<p>
+You can copy a diagram image and paste it onto LizGoban by Ctrl+V (Edit > Paste) or drag &amp; drop to import the positions of the stones.
+</p>
+
+<p>
+This is very low-tech. You may need parameter tuning or manual correction for photographic/reflective images and marked/numbered/glossy stones. But it is still usable for many tsumego pictures on the Internet and many YouTube screenshots.
+</p>
+
+<h3>Tsumego frame for solving life &amp; death problems</h3>
+
+<ol>
+ <li>Put stones of a problem. Use right-click to put same color stones.</li>
+ <li>Select "Tool > Tsumego frame" to fill rest areas.</li>
+ <li>Start analysis (space key) and watch suggestions.</li>
+</ol>
+
+See <a href="#Mouse">Mouse controls</a> for analysis region.
+
+<!--
+<h3>Backward scan in auto-analysis</h3>
+
+There is a
+<span class="ext" data-url="https://github.com/kaorahi/leela-zero/tree/ladder_revtrans">modified Leela Zero</span>
+that do not forget promising moves after undo.
+Replace leelaz with it and
+set auto analysis visits as a negative value for backward analysis
+(scan from the last move to the first move)
+to get possibly better evaluations when some moves are in "blind spots" of Leela Zero.
+-->
+
+<hr>
+
+<h2><a name="Shortcut">Shortcut keys</a></h2>
+
+<h3>Game</h3>
+<ul>
+ <li>up/left arrow: previous move (Shift = 15 moves)</li>
+ <li>down/right arrow: next move (Shift = 15 moves)</li>
+ <li>Home: first move</li>
+ <li>End: last move</li>
+ <li>BS/Del: undo</li>
+ <li>p: pass</li>
+ <li>#: show comment</li>
+</ul>
+
+At the first (last) move, long press of up/left (down/right) arrow also works as End (Home) for convenience.
+
+<h3><a name="Boards">Boards</a></h3>
+<ul>
+ <li>Ctrl+n: new game</li>
+ <li>Shift+n: new empty board</li>
+ <li>Ctrl+d: duplicate board</li>
+ <li>[: previous board</li>
+ <li>]: next board</li>
+ <li>Ctrl+x: delete board (Ctrl+z: undelete)</li>
+ <li>Ctrl+w: delete board / close window</li>
+ <li>q: same as Ctrl+x (only for <a href="#TrialBoard">"trial" board</a>)</li>
+</ul>
+
+<h3>Analysis</h3>
+<ul>
+ <li>Space: pause/resume analysis</li>
+ <li>a: start/stop auto-analysis (input visits and hit Enter to start)</li>
+ <li>Enter: play the best move (Shift = 5 moves)</li>
+ <li>` (backquote): play the best move in another board</li>
+ <li>, (comma): play the principal variation</li>
+ <li>Alt+hjkl: restrict analysis region (Alt+[: cancel region)</li>
+</ul>
+
+<h3>View</h3>
+
+<a name="ZXCKey">(Keep holding down)</a>
+<ul>
+ <li>z: hide suggestions, marks, etc. (show suggestions in some styles in "View" menu)</li>
+ <li>x: enlarge charts and comments</li>
+ <li>c: show move numbers and coordinates
+      <ul>
+       <li>+ mouse hover on stone: hide stones after this move</li>
+       <li>+ mouse click on stone: go to this move</li>
+      </ul>
+ </li>
+ <li>1, 2, ..., 9, 0: show nth variation (0 = next move)
+      <ul>
+       <li>+Enter: play this move</li>
+       <li>+` (backquote): play this move in another board</li>
+       <li>+, (comma): play this variation</li>
+       <li>+(push and release any "no effect" key, e.g. Ctrl): update displayed variation</li>
+      </ul>
+ </li>
+ <li>d, e, f, ... (shown on stones): hide stones after tag letter
+      (+Enter: go to this move)</li>
+ <li>d, e, f, ... (shown on empty places): show branch
+      (+Enter: go to this branch)</li>
+</ul>
+
+<a name="side-by-side">Side by side comparison:</a>
+If you select "Two boards A (main+PV)" in "View" menu, you can compare two sequences side by side with these keys (keep holding down).
+<ul>
+ <li>1: the principal variation and the actual succeeding moves (or, the principal variations of both engines if different engines are used for black and white)</li>
+ <li>d, e, f, ... for branches: the branch and the main sequence</li>
+</ul>
+
+(Hit normally)
+<ul>
+ <li>Shift+z: toggle view (current view / raw board)</li>
+ <li><a name="Tab">Tab: toggle view (current view / previous view)</a></li>
+ <li><a name="semicolon">; (semicolon): "next" with <a href="#letmethink">let-me-think-first</a> style</a>
+      <ul>
+       <li>1st hit = show suggestions</li>
+       <li>2nd hit = forward move and hide suggestions</li>
+      </ul>
+</ul>
+
+<h3>SGF</h3>
+<ul>
+ <li>Ctrl+c: copy SGF to clipboard</li>
+ <li>Ctrl+v: paste SGF, URL, or diagram image from clipboard</li>
+ <li>Ctrl+o: open SGF (GIB, UGI, ...) file</li>
+ <li>Ctrl+s: save SGF file</li>
+</ul>
+
+<h3>Engine</h3>
+<ul>
+ <li>Ctrl+r: reset engine</li>
+ <li>Shift+l: load weights file</li>
+ <li>Ctrl+Shift+l: load weights file for white</li>
+ <li>Ctrl+Shift+u: unload white engine</li>
+</ul>
+
+<hr>
+
+<h2><a name="Katago">KataGo</a></h2>
+
+<p>
+When you are using KataGo, you will find "Score bar" and "Ownership" in "View" menu.
+Estimated ownership of each grid is shown as translucent black / white backgrounds
+if "Ownership" is turned on.
+The standard deviation of ownership is also shown as red backgrounds in the subboard If you select "Two boards A (main+PV)" or "Two boards D (raw+PV)" in "View" menu. It looks like a heatmap of "KataGo's eye tracking".
+</p>
+
+<p>
+In addition, bogus territory counts (= sums of ownerships)
+of black / white clusters are shown as
+translucent green / pink numbers on the board.
+They are calculated as follows:
+<ul>
+ <li>Only the ownerships on empty grids (and dead stones) are summed up for each cluster. Boundaries between black and white areas are excluded from this sum.</li>
+ <li>Compensation for the estimated total score is shown as "+n" at the top right corner on the board. Ideally, it is equal to the difference of living stones in area-counting or the difference of captured stones in territory counting at the end of the game.</li>
+</ul>
+So they are not the correct "territories" because (1) future stones are
+not considered and (2) neutral points (dame) are also counted.
+Smaller fonts are used for the sums of very low ownerships on broad areas.
+</p>
+
+<p>
+Bad moves are marked with triangles on stones (red triangle = -5 pts, purple triangle = -2 pts). Their thickness indicate if they were actually punished. Similarly, gray squares signal when outstanding high-policy best moves have been overlooked. Push "c" key (keep holding down) and click the stone to jump to the corresponding move. Push "<" or ">" to check such blunders one by one.
+</p>
+
+<p>
+Faint red rings around stones indicate ambiguous ownership.
+</p>
+
+<p>
+Small green squares and pink Xs on the board denote increase of black and white possibilities by recent moves. Push "/" key (keep holding down) to peek the board before these "recent moves".
+</p>
+
+<p>
+<a name="VKey">Push</a> "v" key (keep holding down) to peek the boundary of each cluster and the ownership (10=100%, 9=90%, ...) on each grid. Use "v" + mouse hover (on the main board or on the winrate graph) to compare them with the past ones at a specified move if available.
+</p>
+
+<p>
+The estimated score is plotted by orange dots in the winrate graph. The start of "recent moves" is shown by "/" tag there. Use "c" key (keep holding down) + mouse hover to view the change of ownerships from a specified move.
+</p>
+
+<p>
+When the suggested variation is shown, inevitability of each move is indicate by its font size. The visits of each move is also indicated along the right edge of the board. The height of the letter n corresponds to the relative visits of the n-th move. The red number at the top right corner is the visits of the first move.
+</p>
+
+<h3>Human-style features</h3>
+
+Starting from <a href="https://github.com/lightvector/KataGo/releases/tag/v1.15.0">v1.15.0</a>, KataGo includes features for human-like play and analysis. These features are activated if the human model is available.
+
+<ul>
+ <li>Analysis: Blue and red squares on the board indicate moves preferred by 1-dan and 5-kyu players based on their intuition. To change these ranks, go to "Preferences" in "Edit" menu. In addition, the blue vertical segments in the winrate graph show each rank's preferences for the played move. (The upper and lower halves correspond to black and white, respectively. Within each half, the ranks from top to bottom are: 9d, 3d, 1k, 6k, 15k.)</li>
+ <li>Play: The rank slider appears in "Match vs. AI" mode. For this human-like play, KataGo requires a different configuration than the usual analysis.</li>
+ <li>Auto-play: You can set "HumProfile" in "Engine" menu. This setting is used only for "AI vs. AI" in "Tool" menu and does not affect the analysis.</li>
+ <li>Target stone (experimental): Shift + double-click a stone to see the search tree for "if players try to capture/rescue this stone". (This works even without a human model, but the result is poor.)</li>
+</ul>
+
+Refer to the README files of KataGo and LizGoban for the necessary configurations for these features.
+
+<h3><a name="OwnershipDistrib"></a>Ownership distribution chart</h3>
+
+<p>
+If "Ownership" is turned on, the ownership distribution is displayed at the bottom left corner of the window as a small rectangular chart with black, white, gray, and orange areas.
+Push "x" key (keep holding down) to enlarge the chart.
+</p>
+
+<p>
+The x-axis is the grid and the y-axis is its ownership. There are 19x19 = 361 grids in the standard board size. These grids are linearly rearranged on the x-axis and reordered as follows.
+<ul>
+ <li>The center part (between the peaks of black and white mountains) corresponds to empty grids, that is, the territories of black and white. High peak and narrow tail suggest JITSURI (secured territories), while low peak and broad tail suggest ATSUMI (thickness) or MOYO (framework).</li>
+ <li>The two sides just outside of it are alive stones, whose colors match the sign of ownerships. These parts are painted in slightly clear black or white.</li>
+ <li>Further outside of them are dead stones, whose colors do not match the sign of ownerships. The virtually captured white stones are displayed as the leftmost black area, and vice versa.</li>
+ <li>The narrow white bar at the peak of white mountain corresponds to komi. If komi is negative, the black bar appears at the peak of black mountain instead.</li>
+</ul>
+The mirror outlines are also shown for comparison of black and white regions. The upper spaces of the chart is painted orange on the alive and dead stones. These regions correspond to "ambiguity" in the winrate graph. Their color is changed to red or purple when they are large (= many unsettled stones). These colors suggest heated fights on the board.
+<p>
+
+<p>
+The translucent orange square indicates score lead by area and leading player by edge color. The position of its upper edge corresponds to the average height of black and white regions.
+</p>
+
+<p>
+The bars below the chart represents the differences of the following scores (from left to right):
+<ul>
+ <li>settled stones</li>
+ <li>ambiguous stones</li>
+ <li>settled territories</li>
+ <li>ambiguous territories</li>
+ <li>komi</li>
+ <li>total</li>
+</ul>
+The direction and the color of each bar correspond to the leading side. The length of each bar corresponds to the amount of the lead.
+</p>
+
+<p>
+Additionally, green and pink lines extend from the center to indicate the playing styles of black and white, respectively. The horizontal axis measures the change in "total ambiguity of all the stones on the board" due to recent moves, while the vertical axis measures the change in "lead of ambiguous territories". These correspond to the previously mentioned red line and faint vertical bars plotted below the winrate graph.
+</p>
+
+<hr>
+
+<a name="Misc"></a>
+<span class="ext" data-url="https://github.com/kaorahi/lizgoban">Project Home</span>
+<span class="ext" data-url="https://github.com/kaorahi/lizgoban/blob/master/LICENSE.txt">License (GPL3)</span>
+
+<hr>
+
+<div class="nav">
+ <a href="#Display">Display</a> |
+ <a href="#Tips">Tips</a> |
+ <a href="#Shortcut">Shortcut keys</a> |
+ <a href="#Katago">KataGo</a> |
+ <a href="#Misc">Link &amp; License</a>
+</div>
+
+</body>

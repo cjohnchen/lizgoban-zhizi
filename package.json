@@ -1,0 +1,82 @@
+{
+  "name": "lizgoban-zhizi",
+  "version": "0.9.1-zhizi.1",
+  "description": "LizGoban pure Zhizi cloud engine edition (based on kaorahi/lizgoban, GPL-3.0)",
+  "author": "kaorahi <kakkokakko@gmail.com>",
+  "license": "GPL-3.0",
+  "main": "./src/main.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cjohnchen/lizgoban-zhizi.git"
+  },
+  "dependencies": {
+    "@sabaki/sgf": "^3.4.7",
+    "@viz-js/viz": "^3.24.0",
+    "electron-store": "^8.2.0",
+    "iconv-lite": "^0.7.0",
+    "jschardet": "^3.1.4",
+    "socket.io-client": "^4.7.5",
+    "tmp": "^0.2.5",
+    "twgl.js": "^5.5.4",
+    "xyz2sgf": "^0.1.0"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.4.0"
+  },
+  "build": {
+    "files": [
+      "src/{*.js,*.html,*.css,*.png}",
+      "src/sgf_from_image/{*.js,*.html,*.css,*.png}",
+      "src/mcts/{*.js,*.html}"
+    ],
+    "extraFiles": [
+      {
+        "from": "sound",
+        "to": "resources/external",
+        "filter": [
+          "*.mp3"
+        ]
+      },
+      {
+        "from": "build_with/img",
+        "to": "resources/external",
+        "filter": [
+          "board.png",
+          "black.png",
+          "white.png",
+          "goisi_*.png"
+        ]
+      }
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Game",
+      "extraFiles": [
+        {
+          "from": "build_with/bin/linux/leelaz",
+          "to": "resources/external",
+          "filter": [
+            "leelaz",
+            "network.gz"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "splashImage": "build_with/splash.bmp"
+    }
+  },
+  "scripts": {
+    "start": "electron .",
+    "build_lin": "electron-builder -l --x64",
+    "build_win": "electron-builder -w --x64"
+  },
+  "homepage": "https://github.com/cjohnchen/lizgoban-zhizi#readme",
+  "bugs": {
+    "url": "https://github.com/cjohnchen/lizgoban-zhizi/issues"
+  }
+}
