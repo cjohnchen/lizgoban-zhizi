@@ -1897,7 +1897,12 @@ function capture_screenshot() {
 function add_tsumego_frame(ko_p) {
     if (game.move_count === 0) {return}
     const play1 = ([i, j, is_black]) => do_play(idx2move(i, j), is_black)
-    const bturn = is_bturn(), komi = AI.engine_info().engine_komi
+    // 先手方：之前直接拿 is_bturn()（= 当前 move_count 之后的下一手是否黑），
+    // 对「白先」题（首手 W，如官子谱 1~539 题）常常算成黑先 → 外框/劫材区域按黑摆错。
+    // 改用题目首手颜色（history[init_len] 是第 1 手，init_len 忽略不计的摆子）——与当前翻到第几手无关。
+    const firstMove = game.ref(game.init_len + 1)
+    const first_black = firstMove && firstMove.move ? !!firstMove.is_black : is_bturn()
+    const bturn = first_black, komi = AI.engine_info().engine_komi
     const [fill, analysis_region] =
           tsumego_frame(game.current_stones(), komi, bturn, ko_p)
     if (empty(fill)) {wink(); return}
