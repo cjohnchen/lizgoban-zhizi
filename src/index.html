@@ -32,9 +32,18 @@
  #graph_overlay {
   pointer-events: none;
  }
+ .thumbbox {position: relative;}
  .thumbbox img {border: solid 2px rgba(0,0,0,0); vertical-align: top;}
  .thumbbox:hover:not(.current) img {border-color: green;}
  .thumbbox.current img {border-color: red;}
+ .thumb_del {
+   position: absolute; top: 0; right: 0; z-index: 5;
+   width: 1.5vmin; height: 1.5vmin; line-height: 1.45vmin; text-align: center;
+   font-size: 1.4vmin; font-weight: bold; color: #fff; background: rgba(200,30,30,0.85);
+   border-radius: 50%; cursor: pointer; user-select: none; display: none;
+ }
+ .thumbbox:hover .thumb_del, .thumbbox.current .thumb_del {display: block;}
+ .thumb_del:hover {background: #e02020;}
  .thumbbox[data-available='no'] img {border-style: dashed;}
  .thumbbox[data-available='no']:not(.current) img {border-color: white;}
  #thumbnails {text-align: left; vertical-align: top;}

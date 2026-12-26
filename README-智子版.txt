@@ -1,4 +1,4 @@
-LizGoban 智子版（纯智子云引擎版） v0.9.1-zhizi.1
+LizGoban 智子版（纯智子云引擎版） v0.9.2-zhizi.1
 ==============================================================
 
 一、这是什么
@@ -25,6 +25,13 @@ LizGoban 智子版（纯智子云引擎版） v0.9.1-zhizi.1
 - user-data\lizgoban.json   界面偏好、窗口位置、最近文件等
 - user-data\Local Storage\  智子分析缓存等
 公用电脑请取消“记住账号密码”。
+
+3.1 更新记录（0.9.2-zhizi.1）
+--------------------------------------------------------------
+- 死活题（Exercise / 导入的练习 SGF）载入后自动套 Tsumego frame（外框 + 填子，等同菜单 Tool → Tsumego frame → normal / Shift+F）；
+  不再需要手动按 Shift+F；不想要可在菜单 Tool → Tsumego frame →「Auto frame on exercise load」取消勾选（或改 lizgoban.json 的 auto_tsumego_frame=false）。
+- 删除棋盘：棋盘旁（试下棋盘 / 多棋盘时）的红色 × 按钮现在在多棋盘时也显示；每一张棋盘缩略图右上角都有小 ×
+  （鼠标移到缩略图上出现），点它直接删掉那个棋盘，等价菜单 Edit → Delete board（Ctrl+X），可 Ctrl+Z 撤销。
 
 四、重要说明与限制
 --------------------------------------------------------------

@@ -288,7 +288,7 @@ const api = {
     new_empty_board, add_handicap_stones,
     paste_sgf_or_url_from_clipboard,
     read_sgf, open_url, set_game_info,
-    next_sequence, previous_sequence, nth_sequence, cut_sequence, duplicate_sequence,
+    next_sequence, previous_sequence, nth_sequence, cut_sequence, delete_sequence_at, duplicate_sequence,
     switch_to_game_id,
     debug_increase_komi,
     increase_exercise_stars,
@@ -750,6 +750,9 @@ function menu_template(win) {
             item('Open exercise', 'Alt+?', () => open_exercise_dir(win), true),
         ]), sep),
         menu('Tsumego frame', [
+            // 死活题载入时是否自动套 frame（默认开；关掉只保留手动 Shift+F）
+            auto_tsumego_frame_toggler(),
+            sep,
             item("normal", 'Shift+f',
                  () => add_tsumego_frame(), true, game.move_count > 0),
             item("ko", 'CmdOrCtrl+Shift+f',
@@ -935,6 +938,16 @@ function store_toggler_menu_item(label, key, accelerator, on_click) {
 
 function toggle_stored(key) {
     const val = !get_stored(key); set_stored(key, val); return val
+}
+
+// 死活题自动套 frame 的菜单开关：默认开（没存过值也显示 ✓）；点击切换 auto_tsumego_frame
+function auto_tsumego_frame_toggler() {
+    const on = store.get('auto_tsumego_frame') !== false
+    return {
+        label: 'Auto frame on exercise load', type: 'checkbox', checked: on,
+        click: (...a) => menu_enabled_p() &&
+            (set_stored('auto_tsumego_frame', !on), update_all()),
+    }
 }
 
 function unload_leelaz_for_white() {AI.unload_leelaz_for_white()}
@@ -2324,6 +2337,24 @@ function uncompress(str) {return gunzipSync(Buffer.from(str, 'base64')).toString
 /////////////////////////////////////////////////
 // utils for updating renderer state
 
+// 棋盘序列 id → 当前在 sequence[] 中的下标（renderer 的 X 删除按钮用）
+function seq_index_map() {
+    const m = {}
+    sequence.forEach((g, i) => {if (g && g.id) {m[g.id] = i}})
+    return m
+}
+// 直接切到指定棋盘并删除它（缩略图角上 × 用；不用先切再删，避免两步竞态）
+function delete_sequence_at(index) {
+    const n = to_i(index)
+    if (!(n >= 0 && n < sequence.length)) {return}
+    cut_first_p = (n === 0)
+    sequence_cursor = n
+    set_game(sequence[n])
+    game.is_empty() || push_deleted_sequence(game)
+    delete_sequence()
+    update_menu()
+}
+
 function update_state(keep_suggest_p) {
     const history_length = game.len(), sequence_length = sequence.length
     const sequence_ids = sequence.map(h => h.id)
@@ -2349,6 +2380,7 @@ function update_state(keep_suggest_p) {
     update_exercise_metadata()
     P.set_and_render(!keep_suggest_p, {
         history_length, sequence_cursor, sequence_length, attached,
+        sequence_index_of: seq_index_map(),
         player_black, player_white, trial, sequence_ids, sequence_props, history_tags,
         image_paths, face_image_rule, exercise_metadata,
         subboard_stones_suggest,
@@ -2438,7 +2470,7 @@ function availability() {
         auto_analyze: !game.is_empty(),
         start_auto_analyze: !auto_p,
         stop_auto: auto_p,
-        trial: game.trial,
+        trial: game.trial || sequence.length > 1,  // 试下棋盘或存在多个棋盘（缩略图）时都显示棋盘旁 × 删除按钮
         moves_ownership: AI.is_moves_ownership_supported(),
         sub_model_humanSL: AI.is_sub_model_humanSL_supported(),
         match_ai_conf: weak_move_prop('has_option_p', auto_play_weaken),
@@ -2706,8 +2738,18 @@ function load_as_exercise(file, win) {
     start_match(win, 'reset_param')
     exercise_match_p = true
     load_sgf_internally(file); goto_move_count(exercise_move_count(file)); game.trial = true
+    // 纯智子版：死活题载入后自动套 Tsumego frame（外框 + 填子，等价菜单 Tool → Tsumego frame → normal）。
+    // 原来只在菜单里手动加（Shift+F），这里默认自动加；不想要可在 设置 里关掉（auto_tsumego_frame=false）。
+    auto_tsumego_frame_maybe()
 }
 function open_exercise_dir(win) {open_sgf_etc_in(exercise_dir(), file => load_as_exercise(file, win))}
+// 死活题自动套 frame：默认开（store.auto_tsumego_frame !== false）
+function auto_tsumego_frame_maybe() {
+    if (store.get('auto_tsumego_frame') === false) {return}
+    if (game.move_count === 0) {return}
+    if (game.init_len > 0) {return} // 已经加过 frame（init_len 为填子数）则不重复
+    try {add_tsumego_frame()} catch (e) {debug_log('auto tsumego frame failed: ' + e)}
+}
 function delete_exercise() {
     const dir = exercise_dir(), file = game.sgf_file, name = PATH.basename(file)
     if (!is_exercise_file(file)) {wink(); return}

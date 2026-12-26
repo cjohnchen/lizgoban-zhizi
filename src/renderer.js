@@ -56,7 +56,7 @@ const R = {
     progress: 0.0, weight_info: '', is_katago: false, engine_id: null,
     komi: 7.5, player_black: '', player_white: '',
     move_history: [],
-    sequence_cursor: 1, sequence_length: 1, sequence_ids: [], sequence_props: {},
+    sequence_cursor: 1, sequence_length: 1, sequence_ids: [], sequence_props: {}, sequence_index_of: {},
     history_tags: [], endstate_clusters: [], prev_endstate_clusters: null,
     branch_for_tag: [],
     is_endstate_drawable: false,
@@ -1060,7 +1060,14 @@ function update_thumbnail_containers(ids, div) {
     ids.slice(div.children.length)
         .forEach(() => {
             const [box, img] = ['div', 'img'].map(t => document.createElement(t))
-            div.appendChild(box); box.appendChild(img)
+            box.appendChild(img)
+            // 删除棋盘的小 ×（每个缩略图角上）：点它就删掉对应棋盘（等价菜单 Delete board）
+            const del = document.createElement('span')
+            del.className = 'thumb_del'
+            del.textContent = '×'
+            del.title = '删除这个棋盘（可 Ctrl+Z 撤销）'
+            box.appendChild(del)
+            div.appendChild(box)
         })
 }
 
@@ -1094,6 +1101,17 @@ function update_thumbnail_contents(ids, div, preview, scrollp) {
         box.dataset.name = (thumb && thumb.name) || ''
         box.dataset.available = yes_no(url)
         !url && set_action(true)
+        // × 按钮：删掉这个棋盘（等价菜单 Edit → Delete board，可 Ctrl+Z 撤销）
+        const del = box.querySelector('.thumb_del')
+        if (del) {
+            del.onclick = e => {
+                e.stopPropagation()
+                if (!R.attached) {
+                    main('delete_sequence_at', n)
+                }
+            }
+            del.onmousedown = e => e.stopPropagation()
+        }
     })
 }
 
