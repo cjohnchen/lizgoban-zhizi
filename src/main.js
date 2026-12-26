@@ -2758,12 +2758,15 @@ function auto_tsumego_frame_maybe() {
 }
 // 载入一个死活题 SGF（无论从练习目录还是普通 Ctrl+O 打开）时，判断它像不像死活题：
 // - 有棋手名（PB/PW，普通对局棋谱）→ 不是死活题
-// - 摆子型（全部是 AB/AW 摆子，init_len 等于总手数）或手数 ≤ 12 的短题 → 是死活题
+// - 有摆子（AB/AW 数量 init_len > 0）且着手数（movenum）≤ 40 → 死活题（官子谱一类摆子题常有十几个摆子 + 最多 ~33 手变化；
+//   注意 lizgoban 的 game.len() 把摆子也计入 history，所以不能拿 len() 当手数）
+// - 无摆子、手数 ≤ 12 → 也当死活题（题面直接靠着手摆出的短题）
 function looks_like_tsumego() {
     if (game.player_black || game.player_white) {return false}
-    const n = game.len()
-    if (n === 0) {return true} // 纯摆子型死活题（AB/AW）
-    return n <= 12
+    const hands = game.movenum() // 真正的着手数（不含 AB/AW 摆子）
+    if (hands === 0) {return true} // 纯摆子型死活题（AB/AW）
+    if (game.init_len > 0 && hands <= 40) {return true} // 有摆子的题（如官子谱：十几摆子 + 最多 33 手）
+    return hands <= 12
 }
 // 普通打开 SGF 后调用：先回到最后一手（read_sgf 结尾会 undo_to_start 到 0），
 // 如果像死活题 + 开关开着 → 自动套 frame；否则保持原样（回到开头）。
