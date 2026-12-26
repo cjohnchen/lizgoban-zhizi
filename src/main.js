@@ -2671,6 +2671,9 @@ function read_sgf(sgf_str, filename, internally) {
     trunk.merge_common_header(game); backup_and_replace_game(trunk)
     if (internally) {return true}
     auto_p ? (!AI.leelaz_for_white_p() && start_quick_overview()) : undo_to_start()
+    // 纯智子版：普通打开 SGF（Ctrl+O / URL / 粘贴）后，若看起来是死活题则自动套 Tsumego frame。
+    // 注意 read_sgf 结尾会 undo_to_start()，所以这里先 goto_move_count(game.len()) 再判断。
+    setTimeout(() => auto_tsumego_frame_after_open(), 0)
     return true
 }
 
@@ -2744,11 +2747,32 @@ function load_as_exercise(file, win) {
 }
 function open_exercise_dir(win) {open_sgf_etc_in(exercise_dir(), file => load_as_exercise(file, win))}
 // 死活题自动套 frame：默认开（store.auto_tsumego_frame !== false）
+// 记录已经自动套过 frame 的棋盘 id，避免重复套（摆子型死活题 init_len==len，不能只看 init_len）
+const auto_framed_ids = new Set()
 function auto_tsumego_frame_maybe() {
     if (store.get('auto_tsumego_frame') === false) {return}
     if (game.move_count === 0) {return}
-    if (game.init_len > 0) {return} // 已经加过 frame（init_len 为填子数）则不重复
+    if (auto_framed_ids.has(game.id)) {return}
+    auto_framed_ids.add(game.id)
     try {add_tsumego_frame()} catch (e) {debug_log('auto tsumego frame failed: ' + e)}
+}
+// 载入一个死活题 SGF（无论从练习目录还是普通 Ctrl+O 打开）时，判断它像不像死活题：
+// - 有棋手名（PB/PW，普通对局棋谱）→ 不是死活题
+// - 摆子型（全部是 AB/AW 摆子，init_len 等于总手数）或手数 ≤ 12 的短题 → 是死活题
+function looks_like_tsumego() {
+    if (game.player_black || game.player_white) {return false}
+    const n = game.len()
+    if (n === 0) {return true} // 纯摆子型死活题（AB/AW）
+    return n <= 12
+}
+// 普通打开 SGF 后调用：先回到最后一手（read_sgf 结尾会 undo_to_start 到 0），
+// 如果像死活题 + 开关开着 → 自动套 frame；否则保持原样（回到开头）。
+function auto_tsumego_frame_after_open() {
+    if (store.get('auto_tsumego_frame') === false) {return}
+    if (auto_framed_ids.has(game.id)) {return}
+    if (!looks_like_tsumego()) {return}
+    if (game.move_count === 0 && game.len() > 0) {goto_move_count(game.len())}
+    auto_tsumego_frame_maybe()
 }
 function delete_exercise() {
     const dir = exercise_dir(), file = game.sgf_file, name = PATH.basename(file)
