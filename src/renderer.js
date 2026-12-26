@@ -1138,13 +1138,19 @@ function set_all_canvas_size() {
           (R.expand_winrate_bar && !wr_only ? 0.85 : 1)
     const main_board_height = wr_only ? main_board_max_size * 0.85 : main_board_size
     const winrate_bar_height = main_size - main_board_height
+    // 小棋盘（PV 变化图 / 试下小棋盘）尺寸：原来三个约束都偏紧（main*0.65 / rest*0.85 / 窗口高<1000 时 0.55），
+    // 实测 1176x728 窗口只能到 ~347px。改为按「窗口高度预算」算：
+    //   右栏上方总高 ≈ 小棋盘 + 胜率图(main*0.22) + 控制条两行(~82) + 评论栏(≥30) ≤ H*0.98
+    //   → 小棋盘 ≤ H*0.98 - main_board_max_size*0.22 - 112（矮窗口自动变小，高窗口自动变大，不会挤掉评论栏）。
+    const sub_board_budget = window.innerHeight * 0.98 - main_board_max_size * 0.22 - 112
     const sub_board_max_height = h =>
-          h * (portrait_p() ? 1 : R.in_match ? 0.5 : wr_only ? 0.5 : h < 1000 ? 0.55 : 1)
+          h * (portrait_p() ? 1 : R.in_match ? 0.5 : wr_only ? 0.5 : 1)
     const sub_board_size =
-          Math.min(main_board_max_size * 0.65, rest_size * 0.85,
+          Math.min(main_board_max_size * 0.85, rest_size * 0.95,
+                   Math.max(sub_board_budget, main_board_max_size * 0.5),
                    sub_board_max_height(window.innerHeight))
     // use main_board_ratio in winrate_graph_width for portrait layout
-    const winrate_graph_height = main_board_max_size * 0.25
+    const winrate_graph_height = main_board_max_size * 0.22
     const winrate_graph_full_width = rest_size * main_board_ratio
     const winrate_graph_width = !wr_only ? winrate_graph_full_width :
           double_boards_p() ? winrate_graph_full_width / 2 :

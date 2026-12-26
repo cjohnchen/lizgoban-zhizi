@@ -2673,7 +2673,7 @@ function read_sgf(sgf_str, filename, internally) {
     auto_p ? (!AI.leelaz_for_white_p() && start_quick_overview()) : undo_to_start()
     // 纯智子版：普通打开 SGF（Ctrl+O / URL / 粘贴）后，若看起来是死活题则自动套 Tsumego frame。
     // 注意 read_sgf 结尾会 undo_to_start()，所以这里先 goto_move_count(game.len()) 再判断。
-    setTimeout(() => auto_tsumego_frame_after_open(), 0)
+    auto_tsumego_frame_after_open()
     return true
 }
 
@@ -2774,7 +2774,12 @@ function auto_tsumego_frame_after_open() {
     if (store.get('auto_tsumego_frame') === false) {return}
     if (auto_framed_ids.has(game.id)) {return}
     if (!looks_like_tsumego()) {return}
-    if (game.move_count === 0 && game.len() > 0) {goto_move_count(game.len())}
+    if (game.move_count === 0 && game.len() > 0) {
+        goto_move_count(game.len())
+        // goto_move_count 只改 move_count；R.bturn / R.stones 要等下一次 set_board——
+        // 这里同步刷新，确保 add_tsumego_frame 读到正确的行棋方与盘面
+        try {set_board()} catch (e) {debug_log('auto frame set_board failed: ' + e)}
+    }
     auto_tsumego_frame_maybe()
 }
 function delete_exercise() {
