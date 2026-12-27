@@ -16,8 +16,10 @@ const WINRATE_TRAIL_COLOR = 'rgba(160,160,160,0.8)'
 const WINRATE_BAR_ORDER_COLOR = '#d00', WINRATE_BAR_FIRST_ORDER_COLOR = '#0a0'
 const EXPECTED_COLOR = 'rgba(0,0,255,0.3)', UNEXPECTED_COLOR = 'rgba(255,0,0,0.8)'
 // p: pausing, t: trial, r: ref
+// 棋盘底色：比原 #f9ca91（很亮的黄木）深一档的暖木色，白子（亮白）在深一点的木底上更显、更耐看；
+// pausing/trial/ref 相应加深一档。
 const GOBAN_BG_COLOR = {
-    "": "#f9ca91", p: "#a38360", t: "#a38360", pt: "#a09588", r: "#a09588",
+    "": "#c79a5e", p: "#8a6a45", t: "#8a6a45", pt: "#82766a", r: "#82766a",
 }
 
 ////////////////////////////
