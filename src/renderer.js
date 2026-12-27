@@ -444,7 +444,7 @@ const draw_pv = with_opts((...args) => {
         truep(showing_until()) ? D.draw_raw_goban(...args) :
         showing_branch_p() ? D.draw_goban_with_future_moves(...args) :
         already_showing_pv_p() ? draw_another(...args) :
-        D.draw_goban_with_principal_variation(...args)
+        D.draw_goban_with_principal_variation(args[0], {...args[1], no_vague_p: args[0] === sub_canvas})
 }, ignore_mouse)
 const draw_another = (...args) => {
     R.different_engine_for_white_p ?

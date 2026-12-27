@@ -183,6 +183,7 @@ function set_renderer_state(...args) {
               next_as_suggest,
               previous_suggest, future_moves, winrate_trail}, endstate_d_i, humansl_rank_posterior(winrate_history))
     add_next_played_move_as_fake_suggest()
+    ensure_subboard_stones_suggest_maybe()
     // decrease useless data traffic to renderer
     const masked_keys = [
         'default_policy', 'humansl_stronger_policy', 'humansl_weaker_policy',
@@ -586,6 +587,21 @@ function weight_info_text() {
 function add_next_mark_to_stones(stones, game, move_count) {
     const h = game.ref(move_count + 1), s = stone_for_history_elem(h, stones)
     s && (s.next_move = true) && (s.next_is_black = h.is_black)
+}
+// 引擎分析回来（suggest_handler → set_and_render）时，main.js 的 update_state 并不会重跑，
+// 所以刚打开题目时计算出来的 R.subboard_stones_suggest（null）不会自动补齐 →
+// 小棋盘 PV 走 draw_goban_with_principal_variation（无 no_vague_p）→ 第 8 手起变淡。
+// 这里在每次 set_renderer_state 末尾补算一次（只在原来为空时才建）。
+function ensure_subboard_stones_suggest_maybe() {
+    if (R.subboard_stones_suggest) {return}
+    if (finitep(move_count_for_suggestion())) {return}  // show_until 状态由 main.js 的 update_state 管
+    const cur = game.ref_current()
+    const top = cur && cur.suggest && cur.suggest[0]
+    if (!top) {return}
+    const mc = game.move_count
+    const stones = game.stones_at(mc)
+    add_next_mark_to_stones(stones, game, mc)
+    R.subboard_stones_suggest = {stones, suggest: top, bturn: !cur.is_black, gain: cur.gain}
 }
 function add_branches_to_stones(stones, game, move_count) {
     // update R.branch_for_tag as a side effect (dirty...)
