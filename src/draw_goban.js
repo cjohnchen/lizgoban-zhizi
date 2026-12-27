@@ -160,7 +160,7 @@ function draw_goban_with_variation(canvas, suggest, opts) {
         const pv_stone = {
             stone: true, black: b, white: w,
             variation: true, movenums: [k + 1],
-            variation_last: k === variation.length - 1, is_vague: k >= reliable_moves,
+            variation_last: k === variation.length - 1, is_vague: !opts.no_vague_p && k >= reliable_moves,
             ...(supplementary_info || {}),
         }
         merge_stone_at(move, displayed_stones, pv_stone)
@@ -237,7 +237,7 @@ function draw_goban_with_selected_suggest(canvas, options) {
                   draw_endstate_p: false,
                   ...options,
                   // draw_visits_p must be later than options
-                  draw_visits_p, trial_p: 'ref'}
+                  draw_visits_p, trial_p: 'ref', no_vague_p: true}
     draw_goban_with_variation(canvas, suggest, opts)
 }
 
@@ -249,7 +249,7 @@ function draw_goban_with_subboard_stones_suggest(canvas, options) {
                   draw_endstate_p: false,
                   ...options,
                   // draw_visits_p must be later than options
-                  draw_visits_p, trial_p: 'ref'}
+                  draw_visits_p, trial_p: 'ref', no_vague_p: true}
     draw_goban_with_variation(canvas, suggest, opts)
 }
 

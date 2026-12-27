@@ -107,7 +107,9 @@ function fill_text_with_modifier(g, font_modifier, fontsize, text, x, y, max_wid
     set_font((font_modifier || '') + fontsize, g)
     g.fillText(text, x, y + fontsize * sink, max_width)
 }
-function set_font(fontsize, g) {g.font = '' + fontsize + 'px Arial'}
+// 棋盘数字/文字字体：优先用方正中文字体（粗黑宋简体数字清晰有力），未安装时回退 Arial
+const FONT_FAMILY = '"FZCuHeiSongS-B-GB", "FZCuHeiSongS", "方正粗黑宋简体", Arial'
+function set_font(fontsize, g) {g.font = '' + fontsize + 'px ' + FONT_FAMILY}
 
 function side_gradation(x0, x1, color0, color1, g) {
     return gradation_gen(g.createLinearGradient(x0, 0, x1, 0), color0, color1, g)
