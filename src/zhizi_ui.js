@@ -20,12 +20,14 @@ function injectStyle() {
   s.id = 'zhizi-ui-style'
   s.textContent = `
 #zhizi-badge {
-  position: fixed; top: 6px; right: 10px; z-index: 9998;
+  position: fixed; top: 0; right: 0; z-index: 9998;
   font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
-  font-size: 12px; line-height: 1.2; padding: 4px 10px; border-radius: 12px;
+  font-size: 11px; line-height: 1.2; padding: 2px 9px;
+  border-radius: 0 0 0 10px; border: none;
+  border-left: 1px solid rgba(255,255,255,.18);
+  border-bottom: 1px solid rgba(255,255,255,.18);
   background: rgba(28, 28, 32, .80); color: #e8e8e8; cursor: pointer;
-  border: 1px solid rgba(255,255,255,.18); user-select: none;
-  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  user-select: none; box-shadow: 0 1px 5px rgba(0,0,0,.22);
 }
 #zhizi-badge:hover { background: rgba(40, 40, 48, .95); }
 #zhizi-badge .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;

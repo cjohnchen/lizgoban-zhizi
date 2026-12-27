@@ -47,6 +47,10 @@
  .thumbbox[data-available='no'] img {border-style: dashed;}
  .thumbbox[data-available='no']:not(.current) img {border-color: white;}
  #thumbnails {text-align: left; vertical-align: top;}
+ #subboard_selector {
+  position: fixed; z-index: 6; box-sizing: border-box; padding: 0;
+ }
+ #subboard_selector_canvas {display: block; cursor: pointer;}
  #preview {
   width: 0vw; transition-duration: 0.1s;
   border: solid 0vw green; position: absolute; left: 0%; z-index: 8;
@@ -175,6 +179,9 @@
  <canvas id="sub_goban"></canvas>
  <canvas id="sub_goban_overlay1"></canvas>
  <canvas id="sub_goban_overlay2"></canvas>
+</div>
+<div id="subboard_selector" style="display: none;">
+ <canvas id="subboard_selector_canvas"></canvas>
 </div>
 <div><canvas id="winrate_graph"></canvas></div>
 </div>

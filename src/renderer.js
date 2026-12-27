@@ -66,6 +66,7 @@ const R = {
     stone_style: '2D',
     exercise_metadata: {},
     pv_trail_max_suggestions: 0,
+    subboard_pv_index: 0,
     always_show_coordinates: false,
     keep_bright_board: false,
     debug_show_policy: false,
@@ -416,13 +417,28 @@ const ignore_mouse = {handle_mouse_on_goban: ignore_mouse_on_goban}
 const pv_trail_color_opts = () =>
       showing_pv_trail_p() ? {trial_p: 'ref'} : {}
 const draw_main = with_opts(D.draw_main_goban, pv_trail_color_opts)
+// 小棋盘查看第 k 个候选点的变化图：0 也是第一选点，但交互开关在后面补丁中处理；这里先按候选序号取 suggest
+function subboard_suggest_for_selected() {
+    const sss = R.subboard_stones_suggest; if (!sss) {return null}
+    const k = clip(to_i(subboard_pv_index), 0, Math.max(0, R.suggest.length - 1))
+    const base = R.suggest[k]
+    if (!base) {return sss}
+    return {...sss, suggest: base, select_index: k}
+}
 const draw_sub = with_opts((...args) => {
     const sss_p = R.subboard_stones_suggest && !hover_on_subboard_p()
-    const draw = sss_p ? D.draw_goban_with_subboard_stones_suggest : D.draw_main_goban
-    draw(...args)
+    if (sss_p) {D.draw_goban_with_selected_suggest(...args); return}
+    D.draw_main_goban(...args)
 }, pv_trail_color_opts)
+const draw_selected_subboard = (...args) => {
+    const orig = R.subboard_stones_suggest, sel = subboard_suggest_for_selected()
+    if (orig && sel && sel.suggest !== orig.suggest) {
+        R.subboard_stones_suggest = sel
+        try { D.draw_goban_with_selected_suggest(...args) } finally { R.subboard_stones_suggest = orig }
+    } else { D.draw_goban_with_selected_suggest(...args) }
+}
 const draw_pv = with_opts((...args) => {
-    R.subboard_stones_suggest ? D.draw_goban_with_subboard_stones_suggest(...args) :
+    R.subboard_stones_suggest ? draw_selected_subboard(...args) :
         showing_pv_trail_p() ? D.draw_goban_with_original_pv(...args) :
         truep(showing_until()) ? D.draw_raw_goban(...args) :
         showing_branch_p() ? D.draw_goban_with_future_moves(...args) :
@@ -545,6 +561,7 @@ function update_goban() {
     R.is_katago && !showing_movenum_p() ?
         D.draw_endstate_distribution(endstate_distribution_canvas) :
         D.hide_endstate_distribution(endstate_distribution_canvas)
+    update_subboard_selector()
 }
 
 function update_target_move(m, s) {
@@ -567,6 +584,62 @@ function selected_suggest(canvas) {
 }
 function if_hover_on(canvas, val) {return (canvas === hovered_board_canvas) && val}
 function hover_on_subboard_p() {return if_hover_on(sub_canvas, true)}
+
+// 小棋盘上显示的候选变化图序号（0 = 第一选点）
+let subboard_pv_index = 0
+function subboard_selector_items() {
+    return R.suggest.slice(0, 9).filter(h => h && h.pv && h.pv.length > 0)
+}
+function update_subboard_selector() {
+    const items = subboard_selector_items()
+    if (subboard_pv_index >= items.length) {subboard_pv_index = 0}
+    D.draw_subboard_selector(subboard_pv_index, items)
+    update_subboard_selector_layout_maybe()
+}
+function update_subboard_selector_layout_maybe() {
+    const el = Q('#subboard_selector'), c = sub_canvas
+    if (!el || !c) {return}
+    const r = c.getBoundingClientRect()
+    const show = !(R.attached || R.in_match || R.board_type === 'variation' ||
+                   R.board_type === 'winrate_only' || on_other_view()) && r.width > 0 &&
+          R.suggest.length > 0 && R.sequence_length > 0
+    el.style.display = show ? '' : 'none'
+    if (!show) {return}
+    el.style.left = `${r.left}px`
+    el.style.top = `${r.bottom + 4}px`
+    el.style.width = `${Math.max(160, r.width)}px`
+}
+function subboard_selector_hit(e) {
+    const canvas = Q('#subboard_selector_canvas'); if (!canvas) {return null}
+    const r = canvas.getBoundingClientRect()
+    const items = subboard_selector_items(), n = Math.min(items.length, 9); if (!n) {return null}
+    const pad = 2, gap = 4, w = r.width
+    const cw = (w - pad * 2 - (n - 1) * gap) / n
+    const x = e.clientX - r.left
+    const k = Math.floor((x - pad) / (cw + gap))
+    return (k >= 0 && k < n && x <= w) ? k : null
+}
+// 绑定选择条点击（在页面加载时安装）
+;(function install_subboard_selector_handler() {
+    const c = Q('#subboard_selector_canvas'); if (!c) {return}
+    c.addEventListener('mousedown', e => {
+        e.stopPropagation()
+        const k = subboard_selector_hit(e)
+        if (k !== null) {select_subboard_pv_index(k)}
+    })
+})()
+function select_subboard_pv_index(k) {
+    const n = subboard_selector_items().length
+    if (!n) {return}
+    subboard_pv_index = clip(to_i(k), 0, n - 1)
+    update_goban()
+    update_subboard_selector()
+}
+function on_other_view() {
+    const bt = current_board_type()
+    return bt === 'raw' || bt === 'winrate_only' || bt === 'variation' ||
+          showing_pv_trail_p() || showing_branch_p()
+}
 
 function current_board_type() {return temporary_board_type || R.board_type}
 

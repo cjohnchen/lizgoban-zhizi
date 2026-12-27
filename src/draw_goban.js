@@ -228,6 +228,19 @@ function draw_readonly_goban_with_variation(canvas, suggest, options) {
     draw_goban_with_variation(canvas, suggest, opts)
 }
 
+function draw_goban_with_selected_suggest(canvas, options) {
+    // 小棋盘上查看第 k 个候选点的变化图（k 由 renderer 传入，已按 order 排好）
+    const {stones, suggest, bturn, gain, select_index} = R.subboard_stones_suggest
+    const draw_visits_p = truep(gain) && gain <= blunder_threshold &&
+            `  ${bturn ? 'B' : 'W'} ${f2s(gain, 1)} pts`
+    const opts = {stones, bturn, mapping_to_winrate_bar: false, draw_next_p: true,
+                  draw_endstate_p: false,
+                  ...options,
+                  // draw_visits_p must be later than options
+                  draw_visits_p, trial_p: 'ref'}
+    draw_goban_with_variation(canvas, suggest, opts)
+}
+
 function draw_goban_with_subboard_stones_suggest(canvas, options) {
     const {stones, suggest, bturn, gain} = R.subboard_stones_suggest
     const draw_visits_p = truep(gain) && gain <= blunder_threshold &&
@@ -1255,6 +1268,55 @@ function draw_zone_color_chart(canvas) {
 }
 
 /////////////////////////////////////////////////
+// subboard PV selector (canvas button row: chips 1..9 with point + winrate)
+
+function draw_subboard_selector(selected_index, items) {
+    const canvas = document.getElementById('subboard_selector_canvas')
+    if (!canvas) {return}
+    const box = canvas.parentElement
+    const css_w = Math.max(160, box.clientWidth || 200)
+    const n = Math.max(1, Math.min(items.length, 9))
+    const gap = 4, pad = 2, h = 26
+    const w = Math.min(css_w, pad * 2 + n * 44 + (n - 1) * gap)
+    const dpr = window.devicePixelRatio || 1
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr)
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px'
+    const g = canvas.getContext('2d')
+    g.setTransform(dpr, 0, 0, dpr, 0, 0)
+    g.clearRect(0, 0, w, h)
+    const cw = (w - pad * 2 - (n - 1) * gap) / n
+    const wr_of = s => {
+        const v = s && s.winrate
+        if (!Number.isFinite(v)) {return null}
+        return Math.round(v <= 1 ? v * 100 : v)
+    }
+    items.slice(0, 9).forEach((h0, k) => {
+        const x0 = pad + k * (cw + gap), y0 = 1, hh = h - 2
+        const sel = k === selected_index
+        g.fillStyle = sel ? 'rgba(255,205,64,0.95)' : 'rgba(40,40,46,0.86)'
+        g.strokeStyle = sel ? '#7a4b00' : 'rgba(255,255,255,0.28)'
+        g.lineWidth = 1
+        round_rect(g, x0, y0, cw, hh, 4); g.fill(); g.stroke()
+        const wr = wr_of(h0)
+        // 上行：序号 + 候选点；下行：胜率（更小、更淡）
+        g.fillStyle = sel ? '#1a1a1a' : '#f2f2f2'
+        g.textAlign = 'center'; g.textBaseline = 'middle'
+        fill_text(g, 10.5, `${k + 1} ${h0.move || ''}`, x0 + cw / 2, y0 + 9, cw - 3)
+        if (wr !== null) {
+            g.fillStyle = sel ? 'rgba(40,20,0,0.75)' : 'rgba(255,255,255,0.65)'
+            fill_text(g, 9, `${wr}%`, x0 + cw / 2, y0 + 19, cw - 3)
+        }
+    })
+}
+function round_rect(g, x, y, w, h, r) {
+    g.beginPath()
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r)
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r)
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath()
+}
+
+/////////////////////////////////////////////////
 // utils
 
 // goban
@@ -1338,6 +1400,8 @@ module.exports = {
     draw_goban_with_expected_variation,
     draw_goban_with_future_moves,
     draw_goban_with_subboard_stones_suggest,
+    draw_goban_with_selected_suggest,
+    draw_subboard_selector,
     draw_goban_with_original_pv,
     draw_endstate_goban,
     draw_thumbnail_goban,
