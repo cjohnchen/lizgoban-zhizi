@@ -563,7 +563,7 @@ function draw_on_board(stones, drawp, unit, idx2coord, g) {
         h.displayed_tag && draw_tag(h.tag, xy, stone_radius, g)
         draw_endstate_diff_p && !hide_endstate_p() &&
             draw_endstate_diff(h.endstate_diff, xy, stone_radius, g)
-        h.movenums && draw_movenums(h, xy, stone_radius, g)
+        h.movenums && draw_movenums(h, xy, stone_radius, g, subboard_p)
     })
     !R.lizzie_style && !R.busy &&
         each_coord((h, xy) => h.suggest && (h.data.visits > 0)
@@ -922,15 +922,16 @@ function face_image_for(h) {
 }
 function stone_image_for_key(h, b_key, w_key) {return R.image[h.black ? b_key : w_key]}
 
-function draw_movenums(h, xy, radius, g) {
+function draw_movenums(h, xy, radius, g, subboard_p) {
     const movenums = num_sort(h.movenums), mn0 = movenums[0], mc = mn0 - 1
     const bw = h.thin_movenums ? ['rgba(0,0,0,0.2)', 'rgba(255,255,255,0.3)'] :
           h.is_vague ? [MAYBE_BLACK, MAYBE_WHITE] : [BLACK, WHITE]
     // clean me: Don't use GREEN when mn0 is the string '1'. (see stones_until())
     const color = (mn0 === 1) ? GREEN : h.variation_last ? RED : bw[h.black ? 1 : 0]
     const min_rad_coef = 0.3, max_rad_coef = 1.2  // max is uselss actually
-    const rad_coef = clip(Math.sqrt(true_or(h.inevitability, 1)), min_rad_coef, max_rad_coef)
-    draw_text_on_stone(movenums.join(','), color, xy, radius * rad_coef, g)
+    // 小棋盘变化图：数字统一字号（不按 inevitability 缩放），大棋盘保持原逻辑
+    const rad_coef = subboard_p ? 1 : clip(Math.sqrt(true_or(h.inevitability, 1)), min_rad_coef, max_rad_coef)
+    draw_text_on_stone(movenums.join(','), color, xy, radius * rad_coef, g, subboard_p)
 }
 
 function draw_pv_changes(h, xy, radius, g) {
@@ -942,9 +943,10 @@ function draw_pv_changes(h, xy, radius, g) {
 
 function draw_tag(tag, xy, radius, g) {draw_text_on_stone(tag, BLUE, xy, radius, g)}
 
-function draw_text_on_stone(text, color, xy, radius, g) {
+function draw_text_on_stone(text, color, xy, radius, g, subboard_p) {
     const l = text.length, [x, y] = xy, max_width = radius * 1.5
-    const fontsize = to_i(radius * (l < 3 ? 1.8 : l < 6 ? 1.2 : 0.9))
+    // 小棋盘：1 位数与 2 位数统一字号（不按文字长度缩小）；大棋盘保持原逻辑
+    const fontsize = subboard_p ? to_i(radius * 1.8) : to_i(radius * (l < 3 ? 1.8 : l < 6 ? 1.2 : 0.9))
     g.save()
     g.textAlign = 'center'; g.textBaseline = 'middle'
     g.fillStyle = color; fill_text(g, fontsize, text, x, y, max_width)
