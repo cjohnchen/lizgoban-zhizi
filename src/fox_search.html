@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'">
+<title>野狐搜谱 · LizGoban 智子版</title>
+<style>
+* {box-sizing: border-box;}
+html, body {margin: 0; height: 100%;}
+body {
+  background: #1e2024; color: #e6e6e6;
+  font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+  font-size: 13px; display: flex; flex-direction: column;
+}
+header {
+  padding: 12px 14px 10px; border-bottom: 1px solid #33363d;
+  background: #24262b;
+}
+header h1 {margin: 0 0 2px; font-size: 15px; font-weight: 600; color: #fff;}
+header .sub {color: #8b9099; font-size: 11px; margin-bottom: 10px;}
+.search-row {display: flex; gap: 8px; align-items: center;}
+.search-row input[type=text] {
+  flex: 1 1 auto; height: 32px; padding: 4px 10px;
+  background: #15171a; color: #f0f0f0; border: 1px solid #43474f;
+  border-radius: 6px; outline: none; font-size: 13px;
+}
+.search-row input[type=text]:focus {border-color: #5a9cff;}
+.search-row select {
+  height: 32px; padding: 2px 6px; background: #15171a; color: #ddd;
+  border: 1px solid #43474f; border-radius: 6px; outline: none;
+}
+.search-row button, .btn {
+  height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid #4a8cff;
+  background: #2c6dd6; color: #fff; cursor: pointer; font-size: 13px;
+  white-space: nowrap;
+}
+.search-row button:hover, .btn:hover {background: #3f7ee8;}
+.search-row button:disabled {background: #3a3f48; border-color: #4a4f58; color: #8b9099; cursor: default;}
+#status {padding: 8px 14px; color: #9aa0a8; font-size: 12px; min-height: 30px;}
+#status.err {color: #ff8c8c;}
+#list {flex: 1 1 auto; overflow-y: auto; padding: 0 10px 10px;}
+.game {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; margin: 4px 0; border-radius: 6px;
+  background: #262930; border: 1px solid #30343b;
+}
+.game:hover {background: #2d313a; border-color: #3d4350;}
+.game .meta {flex: 1 1 auto; min-width: 0;}
+.game .line1 {font-size: 13px; color: #f0f0f0; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+.game .line1 .b {color: #fff; font-weight: 600;}
+.game .line1 .w {color: #d8d8d8; font-weight: 600;}
+.game .line1 .vs {color: #7d838c; margin: 0 4px;}
+.game .line2 {font-size: 11px; color: #8b9099; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+.game .res {font-size: 11px; padding: 1px 6px; border-radius: 9px; border: 1px solid #444; white-space: nowrap;}
+.game .res.bw {color: #ffd166; border-color: #6b5a2a;}
+.game .res.ww {color: #7fd1ff; border-color: #2a4b6b;}
+.game .btn.open {height: 27px; padding: 0 10px; font-size: 12px;}
+.game .btn.open:disabled {background: #3a3f48; border-color: #4a4f58; color: #8b9099;}
+footer {padding: 6px 14px; border-top: 1px solid #33363d; color: #7d838c; font-size: 11px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>野狐搜谱</h1>
+  <div class="sub">按野狐昵称查公开对局，点「打开」把棋谱载入棋盘（数据归野狐与棋手所有）</div>
+  <div class="search-row">
+    <input id="nick" type="text" placeholder="野狐昵称，如：柯洁" autofocus>
+    <select id="limit">
+      <option value="10">最近 10 局</option>
+      <option value="20" selected>最近 20 局</option>
+      <option value="50">最近 50 局</option>
+    </select>
+    <button id="search">搜索</button>
+  </div>
+</header>
+<div id="status">输入昵称后点「搜索」</div>
+<div id="list"></div>
+<footer>仅公开棋谱（对方设置了不公开棋谱则查不到）</footer>
+<script>
+'use strict';
+const { ipcRenderer } = require('electron');
+const $ = s => document.querySelector(s);
+const nickEl = $('#nick'), limitEl = $('#limit'), searchEl = $('#search');
+const statusEl = $('#status'), listEl = $('#list');
+let busy = false;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function setStatus(t, isErr) {
+  statusEl.textContent = t || '';
+  statusEl.className = isErr ? 'err' : '';
+}
+
+function renderGames(resp) {
+  const games = (resp.games || []);
+  if (!games.length) { setStatus('「' + resp.username + '」最近没有公开对局'); return; }
+  setStatus('找到 ' + games.length + ' 局（' + resp.username + '，野狐 ' + danText(resp.dan) + '）');
+  listEl.innerHTML = '';
+  games.forEach(g => {
+    const row = document.createElement('div'); row.className = 'game';
+    const cls = g.result.indexOf('黑') === 0 ? 'bw' : (g.result.indexOf('白') === 0 ? 'ww' : '');
+    const date = (g.date || '').slice(0, 16);
+    row.innerHTML =
+      '<div class="meta">' +
+        '<div class="line1"><span class="b">' + esc(g.black) + '</span>' +
+          '<span class="vs">vs</span><span class="w">' + esc(g.white) + '</span>' +
+          (g.title ? ' <span style="color:#7d838c;font-size:11px">· ' + esc(g.title) + '</span>' : '') + '</div>' +
+        '<div class="line2">' + esc(date) + ' · ' + g.moves + '手 · ' + g.size + '路</div>' +
+      '</div>' +
+      '<span class="res ' + cls + '">' + esc(g.result) + '</span>';
+    const btn = document.createElement('button'); btn.className = 'btn open'; btn.textContent = '打开';
+    btn.onclick = () => openGame(g, btn);
+    row.appendChild(btn);
+    listEl.appendChild(row);
+  });
+}
+
+function danText(d) {
+  if (!d) { return ''; }
+  if (d >= 100) { return (d >= 108 ? '9段' : 'P' + (d - 100)); }
+  return d + 'D';
+}
+
+async function openGame(g, btn) {
+  if (busy) { return; }
+  busy = true; btn.disabled = true; btn.textContent = '…';
+  try {
+    const r = await ipcRenderer.invoke('fox:fetch-sgf', g.chessid);
+    if (!r || !r.ok) { throw new Error((r && r.error) || '取棋谱失败'); }
+    const o = await ipcRenderer.invoke('fox:open-sgf', r.sgf, g.chessid);
+    if (!o || !o.ok) { throw new Error((o && o.error) || '载入棋谱失败'); }
+    setStatus('已载入：' + g.black + ' vs ' + g.white + '（' + (g.date || '').slice(0, 16) + '）');
+    window.close();
+  } catch (e) {
+    setStatus('失败：' + e.message, true);
+    btn.disabled = false; btn.textContent = '打开';
+  } finally { busy = false; }
+}
+
+async function doSearch() {
+  const nick = nickEl.value.trim();
+  if (!nick) { setStatus('请填写野狐昵称', true); return; }
+  setStatus('正在查询「' + nick + '」…');
+  listEl.innerHTML = '';
+  searchEl.disabled = true;
+  try {
+    const r = await ipcRenderer.invoke('fox:fetch-games', nick, parseInt(limitEl.value, 10) || 20);
+    if (!r || !r.ok) { throw new Error((r && r.error) || '查询失败'); }
+    renderGames(r.data);
+  } catch (e) {
+    setStatus('查询失败：' + e.message, true);
+  } finally { searchEl.disabled = false; }
+}
+
+searchEl.onclick = doSearch;
+nickEl.addEventListener('keydown', e => { if (e.key === 'Enter') { doSearch(); } });
+</script>
+</body>
+</html>

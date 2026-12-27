@@ -66,6 +66,7 @@ const {
     random_exercise_chooser, recent_exercise_chooser, recently_seen_exercises_in,
 } = require('./exercise.js')(exercise_mtime)
 const {tsumego_frame} = require('./tsumego_frame.js')
+const FOX = require('./fox_search.js')
 const {copy_stones, paste_stones} = require('./copy_stones.js')
 const {ladder_branches, ladder_is_seen, last_ladder_branches, cancel_ladder_hack}
       = require('./ladder.js')
@@ -394,6 +395,45 @@ ipc.handle('zhizi:set-compute', (e, c) => {
     ZHIZI.closeAllSessions()
     try { restart() } catch (e) {}
     return ZHIZI.getState()
+})
+
+// 纯智子版：野狐搜谱（独立小窗口）—— 搜昵称 → 对局列表 → 点「打开」载入主窗口棋盘
+let fox_search_win = null
+function open_fox_search() {
+    if (fox_search_win && !fox_search_win.isDestroyed()) {
+        fox_search_win.show(); fox_search_win.focus(); return
+    }
+    const opt = {
+        width: 760, height: 640, minWidth: 560, minHeight: 420,
+        title: '野狐搜谱', webPreferences,
+    }
+    const win = get_new_window('fox_search.html', opt)
+    fox_search_win = win
+    const menu = [
+        {label: 'File', submenu: [{role: 'close'}]},
+        {label: 'View',
+         submenu: [{role: 'zoomIn'}, {role: 'zoomOut'}, {role: 'resetZoom'}]},
+    ]
+    win.setMenu(Menu.buildFromTemplate(menu))
+    win.on('closed', () => {fox_search_win = null})
+    return win
+}
+ipc.handle('fox:fetch-games', async (e, nick, limit) => {
+    try { return {ok: true, data: await FOX.fetchGames(nick, limit)} }
+    catch (err) { return {ok: false, error: (err && err.message) || String(err)} }
+})
+ipc.handle('fox:fetch-sgf', async (e, chessid) => {
+    try { return {ok: true, sgf: await FOX.fetchSgf(chessid)} }
+    catch (err) { return {ok: false, error: (err && err.message) || String(err)} }
+})
+ipc.handle('fox:open-sgf', async (e, sgf, name) => {
+    try {
+        const ok = read_sgf(sgf, null)
+        if (ok) {update_all()}
+        return {ok: !!ok}
+    } catch (err) {
+        return {ok: false, error: (err && err.message) || String(err)}
+    }
 })
 
 ipc.on('get_preferences',
@@ -726,6 +766,7 @@ function menu_template(win) {
                      store_toggler_menu_item('Sound', 'sound')),
     ])
     const tool_menu = menu('Tool', [
+        item('野狐搜谱…', undefined, open_fox_search, true),
         item('Quick overview', 'Shift+V', start_quick_overview, true),
         store_toggler_menu_item('... Auto overview', 'auto_overview'),
         item('Auto replay', 'Shift+A', ask_sec(true), true),
