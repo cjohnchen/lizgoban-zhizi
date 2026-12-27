@@ -17,9 +17,10 @@ const WINRATE_BAR_ORDER_COLOR = '#d00', WINRATE_BAR_FIRST_ORDER_COLOR = '#0a0'
 const EXPECTED_COLOR = 'rgba(0,0,255,0.3)', UNEXPECTED_COLOR = 'rgba(255,0,0,0.8)'
 // p: pausing, t: trial, r: ref
 // 棋盘底色：比原 #f9ca91（很亮的黄木）深一档的暖木色，白子（亮白）在深一点的木底上更显、更耐看；
-// pausing/trial/ref 相应加深一档。
+// 小棋盘候选变化图/参考变化图（ref）用和主棋盘一样的正常木色底，不用灰底
+// （灰底 #a09588 / #82766a 会让小棋盘看起来发灰/变黑，用户反馈不对）。
 const GOBAN_BG_COLOR = {
-    "": "#c79a5e", p: "#8a6a45", t: "#8a6a45", pt: "#82766a", r: "#82766a",
+    "": "#c79a5e", p: "#8a6a45", t: "#8a6a45", pt: "#c79a5e", r: "#c79a5e",
 }
 
 ////////////////////////////
