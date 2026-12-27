@@ -63,7 +63,8 @@ function new_window(default_board_type) {
         window_id, board_type: board_type || default_board_type, previous_board_type
     })
     windows.push(win)
-    maximized && win.maximize()
+    // 首次打开（无保存的窗口配置）直接最大化：棋盘与右侧小棋盘都用满可用空间
+    size ? (maximized && win.maximize()) : win.maximize()
     win.on('close', () => set_stored(conf_key, {
         board_type: prop.board_type, previous_board_type: prop.previous_board_type,
         position: win.getPosition(), size: win.getSize(), maximized: win.isMaximized(),
