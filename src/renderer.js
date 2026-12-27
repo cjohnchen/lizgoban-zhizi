@@ -635,6 +635,16 @@ function select_subboard_pv_index(k) {
     update_goban()
     update_subboard_selector()
 }
+// 数字键 1..9：小棋盘选择条可见时切到第 k 个候选，不再走「临时查看第 k 个全局候选」的旧逻辑
+function subboard_selector_key_handled(key, e) {
+    const k = to_i(key); if (!(k >= 1 && k <= 9)) {return false}
+    const el = Q('#subboard_selector')
+    const vis = el && el.style.display !== 'none' && subboard_selector_items().length > 0
+    if (!vis || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) {return false}
+    select_subboard_pv_index(k - 1)
+    return true
+}
+
 function on_other_view() {
     const bt = current_board_type()
     return bt === 'raw' || bt === 'winrate_only' || bt === 'variation' ||
@@ -1433,6 +1443,7 @@ document.onkeydown = e => {
     }
     if (e.repeat) {e.preventDefault(); return}
     // GROUP 3: usable with sabaki
+    if (subboard_selector_key_handled(key, e)) {e.preventDefault(); return}
     to_i(key) > 0 && f(set_keyboard_moves_maybe, to_i(key) - 1)
     key.length === 1 && tag_letters.includes(key) && f(set_keyboard_tag_maybe, key)
     key === ladder_tag_letter && main('ladder_is_seen')
