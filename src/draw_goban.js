@@ -1276,7 +1276,7 @@ function draw_subboard_selector(selected_index, items) {
     const box = canvas.parentElement
     const css_w = Math.max(160, box.clientWidth || 200)
     const n = Math.max(1, Math.min(items.length, 9))
-    const gap = 4, pad = 2, h = 26
+    const gap = 4, pad = 2, h = 29
     const w = Math.min(css_w, pad * 2 + n * 44 + (n - 1) * gap)
     const dpr = window.devicePixelRatio || 1
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr)
@@ -1301,10 +1301,10 @@ function draw_subboard_selector(selected_index, items) {
         // 上行：序号 + 候选点；下行：胜率（更小、更淡）
         g.fillStyle = sel ? '#1a1a1a' : '#f2f2f2'
         g.textAlign = 'center'; g.textBaseline = 'middle'
-        fill_text(g, 10.5, `${k + 1} ${h0.move || ''}`, x0 + cw / 2, y0 + 9, cw - 3)
+        fill_text(g, 10.5, `${k + 1} ${h0.move || ''}`, x0 + cw / 2, y0 + 11, cw - 3)
         if (wr !== null) {
             g.fillStyle = sel ? 'rgba(40,20,0,0.75)' : 'rgba(255,255,255,0.65)'
-            fill_text(g, 9, `${wr}%`, x0 + cw / 2, y0 + 19, cw - 3)
+            fill_text(g, 9, `${wr}%`, x0 + cw / 2, y0 + 21, cw - 3)
         }
     })
 }
