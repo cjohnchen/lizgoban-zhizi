@@ -345,6 +345,7 @@ function draw_goban(given_canvas, given_stones, opts) {
         draw_last_p, draw_next_p, draw_expected_p, draw_loss_p, cheap_shadow_p,
         draw_endstate_p, draw_endstate_diff_p, draw_endstate_value_p, draw_humansl_comparison_p, large_font_p,
         show_until,
+        subboard_p: main_canvas_p === false,
     }
     draw_on_board(stones, drawp, unit, idx2coord, g)
     mcts_target && draw_mcts_target(mcts_target, unit, idx2coord, g)
@@ -528,7 +529,7 @@ function draw_on_board(stones, drawp, unit, idx2coord, g) {
     const {draw_last_p, draw_next_p, draw_expected_p, draw_loss_p, cheap_shadow_p,
            draw_endstate_p, draw_endstate_diff_p, draw_endstate_value_p,
            draw_humansl_comparison_p,
-           large_font_p, show_until}
+           large_font_p, show_until, subboard_p}
           = drawp
     const stone_radius = unit * 0.5
     const draw_exp = (move, exp_p, h, xy) => draw_expected_p && move &&
@@ -538,17 +539,17 @@ function draw_on_board(stones, drawp, unit, idx2coord, g) {
     if (draw_endstate_value_p) {
         const past_p = past_endstate_p(draw_endstate_value_p)
         draw_endstate_stones(each_coord, past_p, cheap_shadow_p, show_until,
-                             stone_radius, g)
+                             stone_radius, g, subboard_p)
         return
     }
     // (1) halo, (2) shadow, (3) stone etc. in this order
     each_coord((h, xy, idx) => draw_halo_around_hot_stone(h, xy, stone_radius, g))
     R.lizzie_style && !R.busy &&
         each_coord((h, xy, idx) => draw_halo_lizzie(h, xy, stone_radius, g))
-    each_coord((h, xy, idx) => draw_shadow_maybe(h, xy, stone_radius, cheap_shadow_p, g))
+    each_coord((h, xy, idx) => draw_shadow_maybe(h, xy, stone_radius, cheap_shadow_p, g, subboard_p))
     each_coord((h, xy, idx) => {
         h.stone &&
-            draw_stone(h, xy, stone_radius, draw_last_p, draw_loss_p, g)
+            draw_stone(h, xy, stone_radius, draw_last_p, draw_loss_p, g, subboard_p)
         if (R.busy) {return}
         R.debug_show_policy ? draw_policy(h, xy, stone_radius, 6, 0.5, g) :
             h.suggest ? draw_suggest(h, xy, stone_radius, large_font_p, g) : null
@@ -586,15 +587,15 @@ function draw_humansl_comparison(h, xy, unit, idx2coord, g) {
 }
 
 function draw_endstate_stones(each_coord, past_p, cheap_shadow_p,
-                              show_until, stone_radius, g) {
+                              show_until, stone_radius, g, subboard_p) {
     if (past_p && !R.prev_endstate_clusters) {return}
     const d = finitep(show_until) ?
           (R.move_count - show_until) : R.endstate_diff_interval
     const sign = Math.sign(d)
-    each_coord((h, xy, idx) => draw_shadow_maybe(h, xy, stone_radius, cheap_shadow_p, g))
+    each_coord((h, xy, idx) => draw_shadow_maybe(h, xy, stone_radius, cheap_shadow_p, g, subboard_p))
     each_coord((h, xy, idx) => {
         const stone_p = h.stone
-        stone_p && draw_stone(h, xy, stone_radius, true, false, g)
+        stone_p && draw_stone(h, xy, stone_radius, true, false, g, subboard_p)
         past_p && h.next_move && draw_next_move(h, xy, stone_radius, g)
         draw_endstate_value(h, past_p, sign, xy, stone_radius, g)
     })
@@ -839,8 +840,8 @@ function stone_sprite(isBlack, radius) {
     return sp2
 }
 
-function draw_stone(h, xy, radius, draw_last_p, draw_loss_p, g) {
-    const stone_style = stone_style_for(h)
+function draw_stone(h, xy, radius, draw_last_p, draw_loss_p, g, subboard_p) {
+    const stone_style = stone_style_for(h, subboard_p)
     const {b_color, w_color, stone_image, style} = stone_style
     const hide_loss_p = h.suggest || h.future_stone
     const draw_stone_by_image = () => draw_square_image(stone_image, xy, radius, g)
@@ -879,7 +880,8 @@ function gray_stone_by_endstate_p(h, stone_style) {
     return normal_stone_color_p(b_color, w_color)
 }
 
-function stone_style_for(h) {
+function stone_style_for(h, subboard_p) {
+    const style_now = subboard_p ? (R.sub_stone_style || R.stone_style) : R.stone_style
     const [b_color, w_color] = h.displayed_colors ||
           (h.maybe ? [MAYBE_BLACK, MAYBE_WHITE] :
            h.maybe_empty ? [PALE_BLACK, PALE_WHITE] :
@@ -887,8 +889,8 @@ function stone_style_for(h) {
            [BLACK, WHITE])
     const normal_stone_p = normal_stone_color_p(b_color, w_color)
     const stone_image = normal_stone_p && ((stone_image_p() && stone_image_for(h)) ||
-                                           (face_image_p() && face_image_for(h)))
-    const style = normal_stone_p && R.stone_style
+                                           (face_image_p(style_now) && face_image_for(h)))
+    const style = normal_stone_p && style_now
     return {b_color, w_color, stone_image, style}
 }
 
@@ -898,8 +900,8 @@ function stone_image_p() {
     const im = R.image
     return R.stone_image_p && im && (im.black_stone || im.white_stone)
 }
-function face_image_p() {
-    return !stone_image_p() && R.face_image_rule && (R.stone_style === 'Face')
+function face_image_p(style_now) {
+    return !stone_image_p() && R.face_image_rule && ((style_now || R.stone_style) === 'Face')
 }
 
 function stone_image_for(h) {return stone_image_for_key(h, 'black_stone', 'white_stone')}
@@ -995,9 +997,9 @@ function draw_loss(h, xy, radius, g) {
     draw(xy, radius * size - line_width, g)
 }
 
-function draw_shadow_maybe(h, xy, radius, cheap_shadow_p, g) {
+function draw_shadow_maybe(h, xy, radius, cheap_shadow_p, g, subboard_p) {
     if (!h.stone) {return}
-    const {stone_image, style} = stone_style_for(h)
+    const {stone_image, style} = stone_style_for(h, subboard_p)
     // 3D 云子精灵自带柔和投影（向右下偏移），不再叠加廉价/gorgeous 阴影（否则会发灰、发脏）
     if (style === '3D' && !stone_image) {return}
     const shadow_p = stone_image || (style && style !== '2D')

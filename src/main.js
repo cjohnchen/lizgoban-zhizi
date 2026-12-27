@@ -750,6 +750,7 @@ function menu_template(win) {
                                 toggle_let_me_think),
         sep,
         menu('Stone', stone_style_submenu()),
+        menu('Stone (small board)', sub_stone_style_submenu()),
         store_toggler_menu_item('Lizzie style', 'lizzie_style'),
         store_toggler_menu_item('Coordinates', 'always_show_coordinates'),
         store_toggler_menu_item('Expand winrate bar', 'expand_winrate_bar', 'Shift+B'),
@@ -963,6 +964,21 @@ function stone_style_submenu() {
         click: () => {set_stored('stone_image_p', true); update_all()},
     }
     return [...style_items, img_item].filter(truep)
+}
+
+// 小棋盘棋子样式：可独立于大棋盘选择 2D/2.5D/3D/Face，或跟随大棋盘
+function sub_stone_style_submenu() {
+    const styles = ['2D', '2.5D', '3D', ...(option.face_image_rule ? ['Face'] : [])]
+    const follow_item = {
+        label: 'Follow main board', type: 'radio',
+        checked: !R.sub_stone_style,
+        click: () => {set_stored('sub_stone_style', ''); update_all()},
+    }
+    const style_items = styles.map(label => ({
+        label, type: 'radio', checked: R.sub_stone_style === label,
+        click: () => {set_stored('sub_stone_style', label); update_all()},
+    }))
+    return [follow_item, ...style_items]
 }
 
 function simple_toggler_menu_item(label, key) {

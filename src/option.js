@@ -192,6 +192,8 @@ const stored_keys_spec = [
     ['stone_image_p', true],
     ['board_image_p', true],
     ['stone_style', '3D'],
+    // 小棋盘棋子样式（2D / 2.5D / 3D / Face）；空字符串 '' = 跟随大棋盘 stone_style
+    ['sub_stone_style', ''],
     ['use_cached_suggest_p', true],
     ['komi_for_new_game', leelaz_komi],
     ['komi_for_new_handicap_game', handicap_komi],

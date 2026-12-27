@@ -64,6 +64,7 @@ const R = {
     window_id: -1,
     image_paths: null, image: null, stone_image_p: true, board_image_p: true,
     stone_style: '2D',
+    sub_stone_style: '',  // '' = 跟随大棋盘 stone_style
     exercise_metadata: {},
     pv_trail_max_suggestions: 0,
     subboard_pv_index: 0,
