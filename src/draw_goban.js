@@ -680,6 +680,151 @@ function draw_next_move_quiz_sub(h, idx, unit, idx2coord, g) {
 // on goban grids
 
 // stone
+// ---------- 3D 云子精灵（逐像素绘制 + 2x 超采样，按 颜色/半径 缓存） ----------
+// 对照 weiqi-desktop 的 3D 棋子：
+//   白子：暖粉灰贝壳底；顶部/左上由内向外压暗偏暖；底部/右下冷白亮弧；斜向贝壳细纹；上部两枚暖色小反光点。
+//   黑子：哑光深褐黑底；中心偏左上暖褐柔光；右下/底部窄蓝灰反光弧；最外缘收暗；顶部无轮廓光。
+//   投影：向右下偏移、柔和扩散；剪影边缘略柔。
+const _stone_sprites = {}
+function _stone_hash2(ix, iy, seed) {
+    let h = (ix * 374761393 + iy * 668265263 + seed * 1442695041) | 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177)
+    h = h ^ (h >>> 16)
+    return (h >>> 0) / 4294967295
+}
+function _stone_vnoise(x, y, seed) {
+    const x0 = Math.floor(x), y0 = Math.floor(y)
+    let fx = x - x0, fy = y - y0
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy)
+    const a = _stone_hash2(x0, y0, seed), b = _stone_hash2(x0 + 1, y0, seed)
+    const c = _stone_hash2(x0, y0 + 1, seed), d = _stone_hash2(x0 + 1, y0 + 1, seed)
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+}
+function _stone_clamp(v, lo, hi) {return v < lo ? lo : (v > hi ? hi : v)}
+function stone_sprite(isBlack, radius) {
+    const R = Math.max(3, radius)
+    const key = (isBlack ? 'b' : 'w') + ':' + R.toFixed(1)
+    if (_stone_sprites[key]) {return _stone_sprites[key]}
+    const SS = 2, margin = R * 0.38
+    const sizeCss = (R + margin) * 2
+    const S = Math.ceil(sizeCss * SS)
+    const sc = document.createElement('canvas')
+    sc.width = S; sc.height = S
+    const g = sc.getContext('2d')
+    const img = g.createImageData(S, S), data = img.data
+    const cx = S / 2, cy = S / 2, r = R * SS
+    const shOX = r * 0.030, shOY = r * 0.080
+    const s1x = -0.29 * r, s1y = -0.125 * r, s2x = 0.29 * r, s2y = -0.125 * r
+    const inv2s1 = 1 / (2 * (0.048 * r) * (0.048 * r))
+    const inv2s2 = 1 / (2 * (0.044 * r) * (0.044 * r))
+    const sparkGain = isBlack ? 0.008 : 1.05
+    for (let py = 0; py < S; py++) {
+        const dy = py + 0.5 - cy
+        for (let px = 0; px < S; px++) {
+            const dx = px + 0.5 - cx
+            const d = Math.sqrt(dx * dx + dy * dy)
+            const idx = (py * S + px) * 4
+            // 投影：向右下偏移，靠底边最实，柔和扩散
+            const sdx = dx - shOX, sdy = dy - shOY
+            const sd = Math.sqrt(sdx * sdx + sdy * sdy) / r
+            let shA = 0
+            if (sd < 1.18) {
+                const tt = _stone_clamp(1 - (sd - 0.70) / 0.48, 0, 1)
+                shA = 0.56 * tt * tt * (3 - 2 * tt)
+            }
+            // 剪影边缘柔边
+            const cov = _stone_clamp((r - d) / 1.6 + 0.5, 0, 1)
+            if (cov <= 0) {
+                if (shA > 0.001) {
+                    data[idx] = 40; data[idx + 1] = 21; data[idx + 2] = 5
+                    data[idx + 3] = Math.round(shA * 255)
+                }
+                continue
+            }
+            const u = dx / r, v = dy / r
+            const rr = Math.min(1, d / r)
+            let cr, cg, cb
+            if (!isBlack) {
+                // ===== 白子 =====
+                // 白子基色：比原 weiqi 的贝壳灰粉 (164,138,128) 略提亮，在亮黄木底上更显「白」又不丢柔暖贝壳感
+                const baseR = 0.800, baseG = 0.760, baseB = 0.730
+                // 顶部/左上压暗偏暖
+                const topness = Math.max(0, -v * 0.92 - u * 0.28) * Math.pow(rr, 1.35)
+                cr = baseR * (1 - 0.070 * topness)
+                cg = baseG * (1 - 0.210 * topness)
+                cb = baseB * (1 - 0.320 * topness)
+                // 底部/右下冷白亮弧
+                const dSE = _stone_clamp(v * 0.93 + u * 0.35, 0, 1) * _stone_clamp(v * 3.0, 0, 1)
+                const rimF = Math.pow(_stone_clamp((rr - 0.45) / 0.42, 0, 1), 1.4) *
+                      (1 - 0.45 * Math.pow(_stone_clamp((rr - 0.91) / 0.09, 0, 1), 2))
+                cr += -0.006 * rimF * dSE
+                cg += 0.105 * rimF * dSE
+                cb += 0.150 * rimF * dSE
+                // 斜向贝壳生长纹（左下→右上）
+                const warpN = (_stone_vnoise(px * 0.012, py * 0.012, 55) - 0.5) * 2.4
+                const phase = (u * 0.955 + v * 0.295) * 35 + warpN
+                const streakS = 0.60 * Math.sin(phase) + 0.30 * Math.sin(phase * 2.17 + 0.9) +
+                      0.16 * Math.sin(phase * 3.6 + 2.0)
+                const maskS = 0.62 + 0.38 * _stone_clamp(0.62 - v * 0.85, 0, 1)
+                const bandN = 0.75 + 0.5 * _stone_vnoise(u * 1.6 + 3.1, v * 1.6 + 1.7, 67)
+                const ss1 = 0.028 * maskS * bandN * (0.78 + 0.30 * rr) * streakS
+                cr *= 1 - ss1 * 0.82; cg *= 1 - ss1 * 0.95; cb *= 1 - ss1
+                // 两枚暖色小反光点
+                const e1 = (dx - s1x) * (dx - s1x) + (dy - s1y) * (dy - s1y)
+                const e2 = (dx - s2x) * (dx - s2x) + (dy - s2y) * (dy - s2y)
+                const sp = (Math.exp(-e1 * inv2s1) + 0.86 * Math.exp(-e2 * inv2s2)) * sparkGain
+                cr += sp * 0.190; cg += sp * 0.095; cb += sp * 0.036
+                // 细微表面起伏
+                const mott = (_stone_vnoise(px * 0.07 + 31, py * 0.07 + 3.7, 41) - 0.5) * 0.014
+                cr *= 1 + mott; cg *= 1 + mott; cb *= 1 + mott
+            } else {
+                // ===== 黑子 =====
+                cr = 0.043; cg = 0.040; cb = 0.032
+                // 中心暖褐柔光（椭圆，略偏左上；下半部更快让位给蓝灰弧）
+                const gx = (u + 0.05) / 0.45, gy = (v + 0.03) / 0.30
+                let glow = Math.exp(-(gx * gx + gy * gy) * 0.5)
+                if (v > 0) {glow *= Math.exp(-(v * v) / (0.32 * 0.32))}
+                cr += 0.132 * glow; cg += 0.047 * glow; cb += 0.002 * glow
+                // 左缘一点暖色漫反射
+                const warmL = Math.pow(Math.max(0, -u * 0.92 - v * 0.12), 1.6) *
+                      _stone_clamp((rr - 0.30) / 0.55, 0, 1)
+                cr += 0.026 * warmL; cg += 0.009 * warmL; cb += 0.004 * warmL
+                // 右下/底部蓝灰反光带
+                const coolDot = u * 0.46 + v * 0.89
+                const coolDir = Math.pow(_stone_clamp((coolDot - 0.55) / 0.41, 0, 1), 1.55)
+                const coolRise = Math.pow(_stone_clamp((rr - 0.40) / 0.52, 0, 1), 1.35)
+                const cool = coolDir * coolRise
+                cr += 0.098 * cool; cg += 0.150 * cool; cb += 0.196 * cool
+                // 反光点几乎不可见（哑光）
+                const e1b = (dx - s1x) * (dx - s1x) + (dy - s1y) * (dy - s1y)
+                const e2b = (dx - s2x) * (dx - s2x) + (dy - s2y) * (dy - s2y)
+                const spb = (Math.exp(-e1b * inv2s1) + 0.86 * Math.exp(-e2b * inv2s2)) *
+                      sparkGain * 0.5
+                cr += spb * 0.9; cg += spb * 0.95; cb += spb * 1.0
+                const mottB = (_stone_vnoise(px * 0.07 + 71, py * 0.07 + 5.3, 43) - 0.5) * 0.018
+                cr *= 1 + mottB; cg *= 1 + mottB; cb *= 1 + mottB
+            }
+            // 最外缘细暗环
+            if (rr > 0.972) {
+                const edge = _stone_clamp((rr - 0.972) / 0.028, 0, 1)
+                const dk = 1 - edge * edge * (isBlack ? 0.32 : 0.14)
+                cr *= dk; cg *= dk; cb *= dk
+            }
+            cr = _stone_clamp(cr, 0, 1); cg = _stone_clamp(cg, 0, 1); cb = _stone_clamp(cb, 0, 1)
+            const fa = cov + shA * (1 - cov)
+            if (fa < 0.002) {continue}
+            const sr = 40, sg = 21, sb = 5
+            data[idx] = Math.round((cr * 255 * cov + sr * shA * (1 - cov)) / fa)
+            data[idx + 1] = Math.round((cg * 255 * cov + sg * shA * (1 - cov)) / fa)
+            data[idx + 2] = Math.round((cb * 255 * cov + sb * shA * (1 - cov)) / fa)
+            data[idx + 3] = Math.round(fa * 255)
+        }
+    }
+    g.putImageData(img, 0, 0)
+    const sp2 = {canvas: sc, size: sizeCss}
+    _stone_sprites[key] = sp2
+    return sp2
+}
 
 function draw_stone(h, xy, radius, draw_last_p, draw_loss_p, g) {
     const stone_style = stone_style_for(h)
@@ -694,11 +839,14 @@ function draw_stone(h, xy, radius, draw_last_p, draw_loss_p, g) {
         draw(...args)
     }
     const draw_stone_by_gradation = () => {
-        const [x, y] = xy, d = radius * 0.5
-        g.fillStyle = h.black ?
-            skew_radial_gradation(x - d, y - d, 0, x, y, radius, '#444', '#000', g) :
-            skew_radial_gradation(x - d, y - d, 0, x, y, radius, '#eee', '#ccc', g)
-        with_gray_stone(fill_circle, xy, radius, g)
+        // 3D 云子精灵（逐像素：黑子暖褐柔光+蓝灰反光弧；白子贝壳纹+冷暖边缘），按颜色/半径缓存
+        const sp = stone_sprite(h.black, radius)
+        const [x, y] = xy, half = sp.size / 2
+        g.drawImage(sp.canvas, x - half, y - half, sp.size, sp.size)
+        if (!gray_stone_by_endstate_p(h, stone_style)) {return}
+        const c = R.gray_brightness_by_endstate, alpha = h.gray_by_endstate
+        g.fillStyle = `rgba(${c},${c},${c},${alpha})`
+        fill_circle(xy, radius, g)
     }
     const draw_stone_by_paint = () => {
         g.lineWidth = 1; g.strokeStyle = b_color
@@ -837,6 +985,8 @@ function draw_loss(h, xy, radius, g) {
 function draw_shadow_maybe(h, xy, radius, cheap_shadow_p, g) {
     if (!h.stone) {return}
     const {stone_image, style} = stone_style_for(h)
+    // 3D 云子精灵自带柔和投影（向右下偏移），不再叠加廉价/gorgeous 阴影（否则会发灰、发脏）
+    if (style === '3D' && !stone_image) {return}
     const shadow_p = stone_image || (style && style !== '2D')
     if (!shadow_p) {return}
     cheap_shadow_p ? draw_cheap_shadow(xy, radius, g) :
