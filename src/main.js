@@ -2415,9 +2415,19 @@ function update_state(keep_suggest_p) {
     const mc = showing_until_p ? su : game.move_count
     const cur = game.ref(mc)
     const prev_su = showing_until_p && game.ref(su - 1)
-    const subboard_stones_suggest = prev_su && prev_su.suggest && {
-        ...subboard_stones_suggest_for(su, prev_su), gain: cur.gain,
-    }
+    // 小棋盘候选变化图（第 k 选点）：优先用 show_until 时的「上一手 suggest」（原版逻辑）；
+    // 若上一手没缓存 suggest（如刚打开带摆子的死活题、未走到该手），则退化用当前盘面 + 当前 suggest[0]，
+    // 这样刚打开题目时小棋盘也能直接显示第 1 选点变化图，选择条才能切 2、3…。
+    // 注意显示的是「推断下一手」而不是已落子：cur 是走完当前手之后的节点，suggest 里的 is_black 就是下一手颜色。
+    const curSuggestTop = (cur && cur.suggest && cur.suggest[0]) || null
+    const subboard_stones_suggest =
+          (prev_su && prev_su.suggest && {
+              ...subboard_stones_suggest_for(su, prev_su), gain: cur.gain,
+          }) || (curSuggestTop && (function () {
+              const stones = game.stones_at(mc)
+              P.add_next_mark_to_stones(stones, game, mc)
+              return {stones, suggest: curSuggestTop, bturn: !!curSuggestTop.is_black, gain: cur.gain}
+          })()) || null
     const in_pair_match = pair_match_info()
     const persona_code = get_stored('persona_code')
     const more = cur.suggest ? {background_visits: null, ...cur} :
