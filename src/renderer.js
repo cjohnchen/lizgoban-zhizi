@@ -588,7 +588,7 @@ function hover_on_subboard_p() {return if_hover_on(sub_canvas, true)}
 // 小棋盘上显示的候选变化图序号（0 = 第一选点）
 let subboard_pv_index = 0
 function subboard_selector_items() {
-    return R.suggest.slice(0, 9).filter(h => h && h.pv && h.pv.length > 0)
+    return R.suggest.slice(0, 9)
 }
 function update_subboard_selector() {
     const items = subboard_selector_items()
