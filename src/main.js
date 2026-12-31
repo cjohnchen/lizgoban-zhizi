@@ -67,6 +67,7 @@ const {
 } = require('./exercise.js')(exercise_mtime)
 const {tsumego_frame} = require('./tsumego_frame.js')
 const FOX = require('./fox_search.js')
+const YIKE_LIVE = require('./yike_live.js')
 const {copy_stones, paste_stones} = require('./copy_stones.js')
 const {ladder_branches, ladder_is_seen, last_ladder_branches, cancel_ladder_hack}
       = require('./ladder.js')
@@ -436,6 +437,356 @@ ipc.handle('fox:open-sgf', async (e, sgf, name) => {
     }
 })
 
+// ===== 纯智子版：弈客直播 / 超级鹰眼 / 图片识别棋盘（独立小窗口） =====
+
+function aux_tool_window(file_name, opt) {
+    const win = get_new_window(file_name, {...opt, webPreferences})
+    const menu = [
+        {label: 'File', submenu: [{role: 'close'}]},
+        {label: 'View',
+         submenu: [{role: 'zoomIn'}, {role: 'zoomOut'}, {role: 'resetZoom'}]},
+    ]
+    win.setMenu(Menu.buildFromTemplate(menu))
+    return win
+}
+
+// ---- 弈客直播（房间列表 + 单房间轮询 SGF） ----
+let yike_live_win = null
+function open_yike_live() {
+    if (yike_live_win && !yike_live_win.isDestroyed()) {
+        yike_live_win.show(); yike_live_win.focus(); return yike_live_win
+    }
+    const win = aux_tool_window('yike_live.html', {
+        width: 780, height: 640, minWidth: 520, minHeight: 420, title: '弈客直播',
+    })
+    yike_live_win = win
+    win.on('closed', () => {yike_live_win = null})
+    return win
+}
+ipc.handle('yike:parse-room', (e, input) => YIKE_LIVE.parseRoom(input))
+ipc.handle('yike:list', async () => {
+    try {return {ok: true, list: await YIKE_LIVE.fetchList()}}
+    catch (err) {return {ok: false, error: (err && err.message) || String(err)}}
+})
+ipc.handle('yike:fetch-sgf', async (e, input) => {
+    try {
+        const r = await YIKE_LIVE.fetchSgf(input)
+        return {ok: true, id: r.id, sgf: r.sgf, api: r.api}
+    } catch (err) {
+        return {ok: false, error: (err && err.message) || String(err)}
+    }
+})
+ipc.handle('yike:open-sgf', async (e, sgf) => {
+    try {
+        // 内部模式：不 undo_to_start、不自动套死活题 frame，停在该 SGF 的最后一手
+        if (!read_sgf(String(sgf || ''), null, true)) {
+            return {ok: false, error: '载入直播棋谱失败（SGF 无法解析）'}
+        }
+        update_all()
+        return {ok: true, hands: game.movenum()}
+    } catch (err) {
+        return {ok: false, error: (err && err.message) || String(err)}
+    }
+})
+
+// ---- 图片识别棋盘（裁剪上传识谱 / 本地四角识别） ----
+let board_scan_win = null
+function open_board_scan() {
+    if (board_scan_win && !board_scan_win.isDestroyed()) {
+        board_scan_win.show(); board_scan_win.focus(); return board_scan_win
+    }
+    const win = aux_tool_window('board_scan.html', {
+        width: 920, height: 740, minWidth: 620, minHeight: 480, title: '图片识别棋盘',
+    })
+    board_scan_win = win
+    win.on('closed', () => {board_scan_win = null})
+    return win
+}
+const SCAN_UPLOAD_URL = 'https://www.crazy-sensei.com/?location=upload_image_ajax'
+function scan_upload(body) {
+    return new Promise((resolve, reject) => {
+        const s = String(body || '')
+        if (!s) {reject(new Error('上传内容为空')); return}
+        let u
+        try {u = new URL(SCAN_UPLOAD_URL)} catch (e) {reject(e); return}
+        const req = https.request({
+            hostname: u.hostname, path: u.pathname + u.search, method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'Content-Length': Buffer.byteLength(s),
+                'User-Agent': 'Mozilla/5.0 WeiqiAssistant/2.0',
+            },
+        }, res => {
+            const chunks = []
+            res.on('data', c => chunks.push(c))
+            res.on('end', () => {
+                const code = res.statusCode || 0
+                resolve({ok: code >= 200 && code < 300, status: code,
+                         body: Buffer.concat(chunks).toString('utf8')})
+            })
+        })
+        req.on('error', err => reject(new Error('网络请求失败：' + (err.message || err))))
+        req.setTimeout(45000, () => {
+            try {req.destroy()} catch (e) {}
+            reject(new Error('识谱服务响应超时（45 秒），请重试或改用本地四角识别'))
+        })
+        req.end(s)
+    })
+}
+ipc.handle('scan:upload', async (e, body) => {
+    try {return await scan_upload(body)}
+    catch (err) {return {ok: false, error: (err && err.message) || String(err)}}
+})
+ipc.handle('scan:open-sgf', async (e, sgf) => {
+    try {
+        // 摆子 SGF（AB/AW）：内部模式，不 undo_to_start、不自动套死活题 frame
+        if (!read_sgf(String(sgf || ''), null, true)) {
+            return {ok: false, error: '载入摆子棋谱失败（SGF 无法解析）'}
+        }
+        update_all()
+        return {ok: true}
+    } catch (err) {
+        return {ok: false, error: (err && err.message) || String(err)}
+    }
+})
+
+// ---- 超级鹰眼 · 失误柱状图（逐手分析当前主窗口棋谱） ----
+let eagle_win = null, eagle_running = false, eagle_cancel = false, eagle_pending_goto = null
+function open_eagle_chart() {
+    if (eagle_win && !eagle_win.isDestroyed()) {
+        eagle_win.show(); eagle_win.focus(); return eagle_win
+    }
+    const win = aux_tool_window('eagle_chart.html', {
+        width: 780, height: 680, minWidth: 560, minHeight: 440, title: '超级鹰眼 · 失误柱状图',
+    })
+    eagle_win = win
+    win.on('closed', () => {
+        eagle_win = null
+        eagle_cancel = true
+    })
+    return win
+}
+function eagle_send(payload) {
+    try {
+        if (eagle_win && !eagle_win.isDestroyed()) {
+            eagle_win.webContents.send('eagle:progress', payload)
+        }
+    } catch (e) {}
+}
+ipc.handle('eagle:info', () => {
+    try {
+        const total = Math.max(0, game.len() - game.init_len)
+        return {
+            ok: true, size: game.board_size, komi: game.get_komi(), total,
+            cur: clip(game.move_count - game.init_len, 0, total),
+            player_black: game.player_black || '', player_white: game.player_white || '',
+        }
+    } catch (err) {
+        return {ok: false, error: (err && err.message) || String(err)}
+    }
+})
+// 等待主窗口引擎对某个局面（move_count = mc）给出至少 target 次访问的分析结果；
+// 已有足够访问的缓存直接返回。超时则尽量返回已有的部分结果。
+function eagle_eval_position(mc, target, timeoutMs) {
+    return new Promise(resolve => {
+        const cached = game.ref(mc)
+        if (cached && truep(cached.b_winrate) && truep(cached.visits) && cached.visits >= target) {
+            resolve({ok: true, b_winrate: cached.b_winrate,
+                     score_without_komi: cached.score_without_komi, visits: cached.visits})
+            return
+        }
+        goto_move_count(mc)
+        try {set_board(); update_ponder()} catch (e) {}
+        const started = Date.now()
+        let done = false
+        const finish = res => {
+            if (done) {return}
+            done = true; clearInterval(timer); resolve(res)
+        }
+        const timer = setInterval(() => {
+            if (eagle_cancel) {finish({ok: false, error: 'cancelled'}); return}
+            if (game.move_count !== mc) {finish({ok: false, error: 'moved'}); return}
+            const r = game.ref(mc)
+            if (r && truep(r.b_winrate) && truep(r.visits) && r.visits >= target) {
+                finish({ok: true, b_winrate: r.b_winrate,
+                        score_without_komi: r.score_without_komi, visits: r.visits})
+                return
+            }
+            if (Date.now() - started >= timeoutMs) {
+                if (r && truep(r.b_winrate) && truep(r.visits) && r.visits > 0) {
+                    finish({ok: true, b_winrate: r.b_winrate,
+                            score_without_komi: r.score_without_komi, visits: r.visits,
+                            timedOut: true})
+                } else {
+                    finish({ok: false, error: 'timeout'})
+                }
+            }
+        }, 80)
+    })
+}
+// 第 s 手（实际 move_count 下标）的行棋方视角损失：胜率损失（0..1）与目数损失（目）
+function eagle_loss_of(s, prev, cur) {
+    const h = game.ref(s) || {}
+    const sign = h.is_black ? 1 : -1
+    let winLoss = null, scoreLoss = null
+    if (prev && cur && truep(prev.b_winrate) && truep(cur.b_winrate)) {
+        winLoss = Math.max(0, (prev.b_winrate - cur.b_winrate) * sign / 100)
+    }
+    if (prev && cur && truep(prev.score_without_komi) && truep(cur.score_without_komi)) {
+        scoreLoss = Math.max(0, (prev.score_without_komi - cur.score_without_komi) * sign)
+    }
+    return {winLoss, scoreLoss}
+}
+function eagle_goto(target) {
+    const mc = clip(target - 1, game.init_len, game.len())
+    stop_auto()
+    goto_move_count(mc)
+    update_all()
+}
+ipc.on('eagle:goto', (e, arg) => {
+    const target = to_i(arg)
+    if (!(target >= 0)) {return}
+    if (eagle_running) {eagle_pending_goto = target; eagle_cancel = true; return}
+    try {eagle_goto(target)} catch (err) {debug_log('eagle:goto failed: ' + err)}
+})
+ipc.on('eagle:stop', () => {eagle_cancel = true})
+
+function eagle_sleep(ms) {return new Promise(resolve => setTimeout(resolve, ms))}
+async function eagle_run(opt) {
+    if (eagle_running) {return {ok: false, error: '已有复盘在运行'}}
+    const visits = clip(to_i(opt && opt.visits) || 60, 20, 2000)
+    const deep_p = !!(opt && opt.deep)
+    const init_len = game.init_len, len = game.len(), total = len - init_len
+    const run_game = game
+    if (total <= 0) {
+        return {ok: true, lossData: [], total: 0, analyzed: 0, failed: 0,
+                deepTotal: 0, deepDone: 0, cancelled: false}
+    }
+    // 切换棋盘尺寸后智子云引擎可能需要几秒重启，先等它就绪（最多约 20 秒）
+    eagle_cancel = false
+    let engine_ready = false
+    for (let i = 0; i < 80; i++) {
+        if (eagle_cancel || game !== run_game) {
+            return {ok: true, lossData: [], total, analyzed: 0, failed: 0,
+                    deepTotal: 0, deepDone: 0, cancelled: true}
+        }
+        try {
+            const info = safely(AI.engine_info)
+            const cur_engine = info && info.current
+            if (cur_engine && cur_engine.is_ready) {engine_ready = true; break}
+        } catch (e) {}
+        await eagle_sleep(250)
+    }
+    if (!engine_ready) {
+        return {ok: false, error: '智子云引擎尚未就绪：请先登录/连接引擎后再试'}
+    }
+    eagle_running = true; eagle_cancel = false; eagle_pending_goto = null
+    const saved_mc = game.move_count, saved_pausing = pausing
+    let lossData = [], deepTotal = 0, deepDone = 0, deepVisits = 0
+    let done = 0, failedMoves = 0
+    const vals = {}
+    const count_analyzed = () => lossData.filter(b => b.winLoss != null || b.scoreLoss != null).length
+    try {
+        stop_auto()
+        saved_pausing && resume()
+        update_ponder()
+        const totalPositions = total + 1
+        const scan_timeout = Math.min(90000, Math.max(30000, visits * 150))
+        const get_val = async (mc, target, timeoutMs) => {
+            if (eagle_cancel) {return {ok: false, error: 'cancelled'}}
+            if (game !== run_game) {return {ok: false, error: 'game_changed'}}
+            if (vals[mc] && vals[mc].ok && vals[mc].visits >= target) {return vals[mc]}
+            const r = await eagle_eval_position(mc, target, timeoutMs)
+            if (r.ok) {vals[mc] = r}
+            return r
+        }
+        const make_item = s => {
+            const prev = vals[s - 1], cur = vals[s]
+            if (!prev || !cur || !prev.ok || !cur.ok) {return null}
+            const h = game.ref(s) || {}
+            const res = eagle_loss_of(s, prev, cur)
+            return {
+                moveNo: s - init_len, mc: s,
+                coord: h.move || '', color: h.is_black ? 1 : 2,
+                winLoss: res.winLoss, scoreLoss: res.scoreLoss,
+                sev: Math.max((res.winLoss || 0) / 0.10, (res.scoreLoss || 0) / 3),
+            }
+        }
+        // (1) 逐手扫描：位置 init_len, init_len+1, ..., len
+        for (let s = init_len; s <= len; s++) {
+            if (eagle_cancel || game !== run_game) {break}
+            const r = await get_val(s, visits, scan_timeout)
+            done++
+            if (s > init_len) {
+                const item = make_item(s)
+                if (item) {
+                    lossData.push(item)
+                    if (item.winLoss == null && item.scoreLoss == null) {failedMoves++}
+                } else {failedMoves++}
+            }
+            eagle_send({
+                phase: 'scan', lossData: lossData.slice(), done, total: totalPositions,
+                analyzed: count_analyzed(), failed: failedMoves,
+                deepDone: 0, deepTotal: 0, deepVisits: 0,
+            })
+        }
+        // (2) 深挖复核：对损失最大的至多 8 手，重算该手前后两个局面（访问 ×5）
+        if (deep_p && !eagle_cancel && game === run_game) {
+            deepVisits = clip(visits * 5, 100, 3000)
+            const cands = lossData
+                  .filter(b => (b.winLoss != null && b.winLoss >= 0.10) ||
+                               (b.scoreLoss != null && b.scoreLoss >= 3))
+                  .slice().sort((a, b) => b.sev - a.sev).slice(0, 8)
+            deepTotal = cands.length
+            const deep_timeout = Math.min(180000, Math.max(60000, deepVisits * 100))
+            for (const b of cands) {
+                if (eagle_cancel || game !== run_game) {break}
+                const r1 = await get_val(b.mc - 1, deepVisits, deep_timeout)
+                if (r1.ok) {
+                    const r2 = await get_val(b.mc, deepVisits, deep_timeout)
+                    if (r2.ok) {
+                        const res = eagle_loss_of(b.mc, vals[b.mc - 1], vals[b.mc])
+                        b.winLoss = res.winLoss
+                        b.scoreLoss = res.scoreLoss
+                        b.sev = Math.max((res.winLoss || 0) / 0.10, (res.scoreLoss || 0) / 3)
+                        b.deep = true
+                    }
+                }
+                deepDone++
+                eagle_send({
+                    phase: 'deep', lossData: lossData.slice(), done, total: totalPositions,
+                    analyzed: count_analyzed(), failed: failedMoves,
+                    deepDone, deepTotal, deepVisits,
+                })
+            }
+        }
+        const cancelled = eagle_cancel || game !== run_game
+        const analyzed = count_analyzed()
+        if (!cancelled && analyzed === 0) {
+            return {ok: false, error: '引擎没有返回分析结果（智子云可能未登录/未连接，或每手等待超时），请检查引擎后重试'}
+        }
+        return {
+            ok: true, lossData, total, analyzed, failed: failedMoves,
+            deepTotal, deepDone, cancelled,
+        }
+    } catch (err) {
+        return {ok: false, error: (err && err.message) || String(err)}
+    } finally {
+        eagle_running = false
+        try {
+            if (game === run_game) {goto_move_count(saved_mc)}
+            saved_pausing ? pause() : resume()
+            update_all()
+        } catch (e) {}
+        const pending = eagle_pending_goto
+        eagle_pending_goto = null
+        if (pending != null && game === run_game) {
+            try {eagle_goto(pending)} catch (err) {debug_log('eagle pending goto failed: ' + err)}
+        }
+    }
+}
+ipc.handle('eagle:run', (e, opt) => eagle_run(opt))
+
 ipc.on('get_preferences',
        e => (e.returnValue =
              preference_spec.map(([key, label, shortcut]) => [key, get_stored(key), label, shortcut])))
@@ -768,6 +1119,9 @@ function menu_template(win) {
     ])
     const tool_menu = menu('Tool', [
         item('野狐搜谱…', undefined, open_fox_search, true),
+        item('弈客直播…', undefined, open_yike_live, true),
+        item('超级鹰眼（失误柱状图）…', undefined, open_eagle_chart, true),
+        item('图片识别棋盘…', undefined, open_board_scan, true),
         item('Quick overview', 'Shift+V', start_quick_overview, true),
         store_toggler_menu_item('... Auto overview', 'auto_overview'),
         item('Auto replay', 'Shift+A', ask_sec(true), true),

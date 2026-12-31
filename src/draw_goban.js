@@ -954,16 +954,53 @@ function draw_text_on_stone(text, color, xy, radius, g, subboard_p) {
 }
 
 function draw_last_move(h, xy, radius, g) {
-    const facep = face_image_p() && !h.movenums
-    const bturn = xor(h.black, facep), size = facep ? 1 : 0.8
-    g.strokeStyle = bturn ? WHITE : BLACK; g.lineWidth = 2
-    circle(xy, radius * size, g)
+    // 上一手标记：白衬 + 红环（与 weiqi-desktop 2.1.0 一致）
+    const W = (g.canvas && g.canvas.width) || 0
+    const r = radius * 0.58
+    g.save()
+    g.strokeStyle = 'rgba(255,255,255,.80)'
+    g.lineWidth = Math.max(2.5, W / 210)
+    circle(xy, r, g)
+    g.strokeStyle = '#d8302e'
+    g.lineWidth = Math.max(1.6, W / 300)
+    circle(xy, r, g)
+    g.restore()
 }
 
 const next_move_line_width = 3, branch_line_width = next_move_line_width
 function draw_next_move(h, xy, radius, g) {
-    g.strokeStyle = h.next_is_black ? BLACK : WHITE
-    g.lineWidth = next_move_line_width; circle(xy, radius, g)
+    // 实战下一手双形态（与 weiqi-desktop 2.1.0 一致）：
+    //  - 与 AI 前二选重合：只在落点上方画金色三角（尖端朝下指向落点）
+    //  - 否则：在该处画实战棋子（按该手颜色）+ 内部尖端朝上的金色三角
+    const [x, y] = xy
+    const sug = R.suggest || []
+    const in_top2 = !!(h.suggest && h.data && (h.data === sug[0] || h.data === sug[1]))
+    const W = (g.canvas && g.canvas.width) || 0
+    g.save()
+    g.lineJoin = 'round'
+    if (in_top2) {
+        const tw = radius * 0.62, top = y - radius * 1.65, tip = y - radius * 0.78
+        g.beginPath()
+        g.moveTo(x - tw, top); g.lineTo(x + tw, top); g.lineTo(x, tip)
+        g.closePath()
+        g.fillStyle = '#f5a623'; g.fill()
+        g.lineWidth = Math.max(1.6, W / 280)
+        g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke()
+    } else {
+        const sp = stone_sprite(!!h.next_is_black, radius)
+        const half = sp.size / 2
+        g.drawImage(sp.canvas, x - half, y - half, sp.size, sp.size)
+        const tt = radius * 0.40
+        g.beginPath()
+        g.moveTo(x, y - tt)
+        g.lineTo(x + tt * 0.95, y + tt * 0.72)
+        g.lineTo(x - tt * 0.95, y + tt * 0.72)
+        g.closePath()
+        g.fillStyle = '#f5a623'; g.fill()
+        g.lineWidth = Math.max(1.2, W / 320)
+        g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke()
+    }
+    g.restore()
 }
 function draw_branches(h, xy, radius, g) {
     const branch_tag_color = h.stone ? BLUE : 'rgba(0,0,255,0.3)'
